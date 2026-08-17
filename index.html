@@ -1,0 +1,1634 @@
+<title>Карта всего космоса</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Интерактивная карта космоса в настоящем масштабе: от Луны до края наблюдаемой Вселенной. Живые положения планет, 200+ объектов, настоящие фотографии, библиотека теории.">
+<meta name="theme-color" content="#05070E">
+
+<style>
+  :root {
+    --bg:        #05070E;
+    --panel:     rgba(11,15,28,.9);
+    --solid:     #0B0F1C;
+    --line:      rgba(150,170,220,.2);
+    --line-soft: rgba(150,170,220,.1);
+    --ink:       #E9E6DC;
+    --ink-soft:  #A6AAC0;
+    --ink-faint: #6C7290;
+    --brass:     #E8B24C;
+    --brass-dim: #8A6A28;
+    --copper:    #E2765A;
+    --teal:      #5FC8BE;
+    --violet:    #9AA6EE;
+    --sky:       #7FD8FF;
+    --tap: 0px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: ui-sans-serif, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px; -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+  .serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+  :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+  button { font: inherit; cursor: pointer; }
+
+  #sky { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #sky.drag { cursor: grabbing; }
+
+  /* ---------------- верхняя полоса ---------------- */
+  .top {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top));
+    background: linear-gradient(#05070Ee6, #05070E00);
+  }
+  .top h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: -.01em; white-space: nowrap; }
+  .top .meta { font-size: 11.5px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .meta b { color: var(--brass); font-weight: 600; }
+  .search { position: relative; margin-left: auto; }
+  .search input {
+    width: 210px; background: rgba(11,15,28,.9); border: 1px solid var(--line);
+    color: var(--ink); font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 3px;
+  }
+  .search input::placeholder { color: var(--ink-faint); }
+  .results {
+    position: absolute; right: 0; top: calc(100% + 5px); width: 290px; max-height: 62vh;
+    overflow-y: auto; background: var(--solid); border: 1px solid var(--line);
+    border-radius: 4px; display: none; z-index: 40;
+  }
+  .results.open { display: block; }
+  .results button {
+    display: block; width: 100%; text-align: left; background: none; border: 0;
+    border-bottom: 1px solid var(--line-soft); color: var(--ink-soft);
+    font-size: 13px; padding: 9px 12px;
+  }
+  .results button:hover, .results button.cur { background: rgba(232,178,76,.12); color: var(--brass); }
+  .results button small { display: block; color: var(--ink-faint); font-size: 11px; margin-top: 1px; }
+  .results .none { padding: 12px; color: var(--ink-faint); font-size: 12.5px; }
+
+  /* ---------------- левая колонка ---------------- */
+  .rail {
+    position: fixed; left: 14px; top: 56px; bottom: 14px; z-index: 25;
+    width: 214px; display: flex; flex-direction: column; gap: 8px;
+    pointer-events: none;
+  }
+  .rail > * { pointer-events: auto; }
+  .box {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
+    backdrop-filter: blur(9px); overflow: hidden;
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .box .hd {
+    font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-faint);
+    padding: 9px 12px 7px; border-bottom: 1px solid var(--line-soft); flex: none;
+  }
+  .list { overflow-y: auto; min-height: 0; }
+  .list button {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    width: 100%; text-align: left; background: none; border: 0;
+    border-bottom: 1px solid var(--line-soft); color: var(--ink-soft);
+    font-size: 12.5px; padding: 8px 12px;
+  }
+  .list button:last-child { border-bottom: 0; }
+  .list button:hover { background: rgba(232,178,76,.09); color: var(--ink); }
+  .list button .sc { font-size: 10px; color: var(--ink-faint); white-space: nowrap; }
+  .list button.on { background: rgba(232,178,76,.16); color: var(--brass); }
+  .list button.on .sc { color: var(--brass-dim); }
+  .list .grp {
+    font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--brass-dim);
+    padding: 10px 12px 4px; border-bottom: 1px solid var(--line-soft);
+  }
+
+  .dock { display: flex; flex-direction: column; gap: 7px; flex: none; }
+  .dock .row { display: flex; gap: 6px; }
+  .btn {
+    background: var(--panel); border: 1px solid var(--line); color: var(--ink-soft);
+    font-size: 12px; padding: 8px 10px; border-radius: 3px; backdrop-filter: blur(9px);
+    flex: 1; text-align: center; min-height: 34px;
+  }
+  .btn:hover { border-color: var(--brass); color: var(--brass); }
+  .btn.on { background: rgba(232,178,76,.18); border-color: var(--brass-dim); color: var(--brass); }
+  .scalebar { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 7px 10px; backdrop-filter: blur(9px); flex: none; }
+  .scalebar .bar { height: 5px; border: 1px solid var(--ink-soft); border-top: 0; margin-bottom: 4px; }
+  .scalebar .txt { font-size: 11px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+  /* ---------------- карточка ---------------- */
+  .card {
+    position: fixed; right: 14px; top: 56px; z-index: 26;
+    width: 330px; max-height: calc(100vh - 76px); overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
+    backdrop-filter: blur(11px); -webkit-overflow-scrolling: touch;
+  }
+  .card img { display: block; width: 100%; height: 176px; object-fit: cover; background: #000; border-bottom: 1px solid var(--line-soft); }
+  .card .body { padding: 14px 16px 18px; }
+  .card .kind { font-size: 10px; letter-spacing: .13em; text-transform: uppercase; color: var(--brass); font-weight: 600; }
+  .card h2 { font-size: 22px; margin: 5px 0 0; font-weight: 600; }
+  .card .lat { font-size: 11.5px; color: var(--ink-faint); margin-top: 2px; font-style: italic; }
+  .card .badge {
+    display: inline-block; margin-top: 9px; font-size: 10px; letter-spacing: .1em;
+    text-transform: uppercase; padding: 3px 7px; border: 1px solid currentColor; border-radius: 2px;
+  }
+  .card .badge.measured { color: var(--teal); }
+  .card .badge.theory { color: var(--violet); }
+  .card .badge.hypo { color: var(--copper); }
+  .card p.txt { font-size: 13.5px; line-height: 1.58; color: var(--ink-soft); margin: 11px 0 0; }
+  .card p.txt b { color: var(--ink); font-weight: 600; }
+  .card dl { display: grid; grid-template-columns: auto 1fr; margin: 13px 0 0; border-top: 1px solid var(--line-soft); }
+  .card dt, .card dd { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  .card dt { color: var(--ink-faint); padding-right: 12px; text-transform: uppercase; font-size: 10px; letter-spacing: .07em; align-self: center; }
+  .card dd { text-align: right; font-variant-numeric: tabular-nums; }
+  .card .src { font-size: 10.5px; color: var(--ink-faint); margin: 12px 0 0; line-height: 1.45; }
+  .card .goto { margin-top: 12px; width: 100%; background: rgba(232,178,76,.14); border: 1px solid var(--brass-dim); color: var(--brass); font-size: 12.5px; padding: 9px; border-radius: 3px; }
+  .card .goto:hover { background: rgba(232,178,76,.24); }
+  .card .close {
+    position: absolute; right: 8px; top: 8px; width: 30px; height: 30px;
+    background: rgba(5,7,14,.75); border: 1px solid var(--line); border-radius: 3px;
+    color: var(--ink-soft); font-size: 16px; line-height: 1;
+  }
+
+  /* ---------------- модальная справка ---------------- */
+  .sheetwrap { position: fixed; inset: 0; z-index: 50; display: none; background: rgba(3,5,10,.85); overflow-y: auto; padding: 34px 16px; }
+  .sheetwrap.open { display: block; }
+  .sheetwrap .sheet { max-width: 720px; margin: 0 auto; background: var(--solid); border: 1px solid var(--line); border-radius: 5px; padding: 26px 28px 30px; }
+  .sheet h2 { font-size: 26px; margin: 0 0 8px; font-weight: 600; }
+  .sheet h3 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--brass); margin: 24px 0 8px; }
+  .sheet p, .sheet li { font-size: 14px; line-height: 1.62; color: var(--ink-soft); }
+  .sheet p { margin: 0 0 10px; max-width: 62ch; }
+  .sheet ul { margin: 0 0 10px; padding-left: 19px; }
+  .sheet li { margin-bottom: 6px; }
+  .sheet b { color: var(--ink); font-weight: 600; }
+  .sheet .closebig { margin-top: 20px; background: rgba(232,178,76,.14); border: 1px solid var(--brass-dim); color: var(--brass); font-size: 13px; padding: 10px 18px; border-radius: 3px; }
+  .sheet .keys { display: inline-block; border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px; font-size: 12px; color: var(--ink); }
+
+  /* ---------------- мобильная раскладка ---------------- */
+  .mobtoggle { display: none; }
+  @media (max-width: 900px), (max-height: 520px) {
+    .top { padding: 8px 10px; gap: 8px; }
+    .top h1 { font-size: 15px; }
+    .top .meta { display: none; }
+    .search input { width: 150px; }
+    .results { width: min(300px, calc(100vw - 20px)); }
+
+    .rail {
+      left: 8px; right: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom));
+      width: auto; flex-direction: column-reverse; gap: 8px;
+    }
+    .scalebar { display: none; }
+    .dock .row { gap: 6px; }
+    .btn { min-height: 44px; font-size: 12.5px; padding: 6px 8px; }
+    .mobtoggle { display: flex; }
+
+    /* панели превращаются в выдвижные листы */
+    .dock .row.deskonly { display: none; }
+    .box { position: fixed; left: 8px; right: 8px; bottom: calc(var(--dock, 96px) + 16px + env(safe-area-inset-bottom)); max-height: 44vh; display: none; }
+    .box.open { display: flex; }
+    .list button { padding: 12px 14px; font-size: 13.5px; }
+    .list .grp { padding: 12px 14px 5px; }
+
+    .card {
+      left: 8px; right: 8px; top: auto; width: auto;
+      bottom: calc(var(--dock, 96px) + 16px + env(safe-area-inset-bottom));
+      max-height: min(52vh, calc(100vh - var(--dock, 96px) - 120px));
+    }
+    .card img { height: 130px; }
+    .card .close { width: 34px; height: 34px; }
+    .sheetwrap { padding: 16px 10px; }
+    .sheetwrap .sheet { padding: 20px 18px 24px; }
+    .sheet h2 { font-size: 21px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<canvas id="sky" tabindex="0" role="img" aria-label="Карта космоса в настоящем масштабе: Солнечная система, ближайшие звёзды, Млечный Путь, галактики и край наблюдаемой Вселенной"></canvas>
+
+<div class="top">
+  <h1 class="serif">Карта всего космоса</h1>
+  <span class="meta">масштаб <b id="scaleTxt">—</b> · планеты на <b id="dateTxt">—</b></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Поиск: Юпитер, чёрная дыра…" autocomplete="off" aria-label="Поиск по карте и библиотеке">
+    <div class="results" id="results" role="listbox"></div>
+  </div>
+</div>
+
+<div class="rail">
+  <div class="box" id="boxSteps">
+    <div class="hd">Лестница масштабов</div>
+    <div class="list" id="steps"></div>
+  </div>
+  <div class="box" id="boxLib">
+    <div class="hd">Теория и явления</div>
+    <div class="list" id="lib"></div>
+  </div>
+  <div class="scalebar">
+    <div class="bar" id="sbBar" style="width:120px"></div>
+    <div class="txt" id="sbTxt">—</div>
+  </div>
+  <div class="dock">
+    <div class="row mobtoggle">
+      <button class="btn" id="tgSteps">Масштабы</button>
+      <button class="btn" id="tgLib">Теория</button>
+      <button class="btn" id="helpBtn2" style="flex:0 0 46px" aria-label="Как читать карту">?</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="zoomIn" aria-label="Приблизить">+</button>
+      <button class="btn" id="zoomOut" aria-label="Отдалить">−</button>
+      <button class="btn" id="fly">Полёт наружу</button>
+    </div>
+    <div class="row deskonly">
+      <button class="btn" id="helpBtn">Как читать карту</button>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="card" hidden>
+  <button class="close" id="cardClose" aria-label="Закрыть">×</button>
+  <img id="cardImg" alt="">
+  <div class="body">
+    <div class="kind" id="cardKind"></div>
+    <h2 id="cardName"></h2>
+    <div class="lat" id="cardLat"></div>
+    <div id="cardBadge"></div>
+    <p class="txt" id="cardTxt"></p>
+    <dl id="cardData"></dl>
+    <button class="goto" id="cardGoto">Перелететь к объекту</button>
+    <p class="src" id="cardSrc"></p>
+  </div>
+</div>
+
+<div class="sheetwrap" id="help" role="dialog" aria-label="Как читать карту">
+  <div class="sheet">
+    <h2 class="serif">Как читать эту карту</h2>
+    <p>Это одна непрерывная карта в <b>настоящем масштабе</b>, не логарифмическая. Если Юпитер на экране в 11 раз шире Земли — значит, он и правда в 11 раз шире. Чтобы вместить и Луну, и край Вселенной, масштаб меняется в 10<sup>24</sup> раз: этим управляет лестница слева.</p>
+
+    <h3>Управление</h3>
+    <ul>
+      <li><span class="keys">колесо</span> или щипок двумя пальцами — масштаб; <span class="keys">тянуть</span> — двигать карту.</li>
+      <li><span class="keys">двойной клик</span> — приблизить к точке. <span class="keys">клик по объекту</span> — фотография и данные.</li>
+      <li>Стрелки — двигать, <span class="keys">+</span> / <span class="keys">−</span> — масштаб, <span class="keys">Esc</span> — закрыть карточку.</li>
+      <li>Поиск сверху ищет и по объектам карты, и по библиотеке теории.</li>
+    </ul>
+
+    <h3>Что здесь точно, а что условно</h3>
+    <ul>
+      <li><b>Планеты, карликовые планеты и комета Галлея стоят там, где они сегодня.</b> Положения считаются в браузере по орбитальным элементам на текущую дату — как в настоящей астрономической программе. Орбиты — настоящие эллипсы с настоящим эксцентриситетом и наклоном.</li>
+      <li><b>Размеры тел настоящие</b> относительно расстояний. Поэтому на масштабе всей системы планеты становятся точками: они и правда такие маленькие.</li>
+      <li><b>Положения лун на орбитах схематические.</b> Радиусы орбит, размеры и периоды настоящие, фаза не вычисляется.</li>
+      <li><b>Звёзды, туманности и галактики</b> стоят по настоящим галактическим координатам и измеренным расстояниям.</li>
+      <li><b>Рукава Млечного Пути</b> — по модели спиральной структуры: форма и положение рукавов верные, отдельные звёздочки в них декоративные.</li>
+      <li><b>Нити космической паутины</b> — схема структуры, а не каталог галактик. Сама паутина измерена обзорами неба, положения именно этих нитей — модель.</li>
+      <li><b>Всё за золотым кольцом</b> реликтового излучения — пунктиром и точками: вычислено или предположено, но не наблюдено.</li>
+    </ul>
+
+    <h3>Значки статуса в карточках</h3>
+    <ul>
+      <li><b>Измерено</b> — есть прямые наблюдения.</li>
+      <li><b>Общепринятая теория</b> — проверенное объяснение, на котором держатся расчёты.</li>
+      <li><b>Гипотеза</b> — возможное объяснение без наблюдательных доказательств.</li>
+    </ul>
+
+    <h3>Две плоскости</h3>
+    <p>Внутри Солнечной системы карта смотрит сверху на <b>плоскость эклиптики</b>, в которой лежат орбиты планет. Дальше звёзд — сверху на <b>плоскость Галактики</b>. Эти плоскости наклонены друг к другу на 60°, совместить их в одном рисунке нельзя, поэтому на переходе смысл картинки мягко меняется. У бумажных атласов та же проблема, и решают её так же.</p>
+
+    <h3>Откуда данные</h3>
+    <p>Орбитальные элементы и параметры тел — NASA/JPL. Расстояния до звёзд — спутник «Гайя». Расстояния до галактик — обзоры Cosmicflows и Hubble. Возраст, состав и плоскостность Вселенной — обсерватория «Планк». Фотографии — общественное достояние либо CC BY: NASA, ESA, ESO, JPL, коллаборация «Телескоп горизонта событий», LIGO. Полный список авторов — в файле CREDITS.md рядом со страницей.</p>
+    <button class="closebig" id="helpClose">Понятно, к карте</button>
+  </div>
+</div>
+
+<script>
+var IMG = {"jupiter":"assets/jupiter.jpg","mercury":"assets/mercury.jpg","earth":"assets/earth.jpg","sun":"assets/sun.jpg","venus":"assets/venus.jpg","uranus":"assets/uranus.jpg","io":"assets/io.jpg","europa":"assets/europa.jpg","enceladus":"assets/enceladus.jpg","proxima":"assets/proxima.jpg","andromeda":"assets/andromeda.jpg","hudf":"assets/hudf.jpg","saturn":"assets/saturn.jpg","neptune":"assets/neptune.jpg","pluto":"assets/pluto.jpg","ganymede":"assets/ganymede.jpg","titan":"assets/titan.jpg","triton":"assets/triton.jpg","ceres":"assets/ceres.jpg","sirius":"assets/sirius.jpg","orion":"assets/orion.jpg","milkyway":"assets/milkyway.jpg","lmc":"assets/lmc.jpg","m51":"assets/m51.jpg","m87":"assets/m87.jpg","sgra":"assets/sgra.jpg","cmb":"assets/cmb.png","mars":"assets/mars.jpg","crab":"assets/crab.jpg","pillars":"assets/pillars.jpg","carina":"assets/carina.jpg","helix":"assets/helix.jpg","ring":"assets/ring.jpg","tarantula":"assets/tarantula.jpg","horsehead":"assets/horsehead.jpg","casa":"assets/casa.jpg","veil":"assets/veil.jpg","m81":"assets/m81.jpg","m82":"assets/m82.jpg","antennae":"assets/antennae.jpg","bullet":"assets/bullet.jpg","omegacen":"assets/omegacen.jpg","pleiades":"assets/pleiades.jpg","betelgeuse":"assets/betelgeuse.jpg","etacar":"assets/etacar.jpg","bigbang":"assets/bigbang.jpg","darkmatter":"assets/darkmatter.jpg","jwst":"assets/jwst.jpg","voyager":"assets/voyager.jpg","newhorizons":"assets/newhorizons.png","hubble":"assets/hubble.jpg","eris":"assets/eris.jpg","haumea":"assets/haumea.jpg","halley":"assets/halley.jpg","vesta":"assets/vesta.jpg","callisto":"assets/callisto.jpg","iapetus":"assets/iapetus.jpg","mimas":"assets/mimas.jpg","miranda":"assets/miranda.jpg","charon":"assets/charon.jpg","phobos":"assets/phobos.jpg","deimos":"assets/deimos.jpg","vela":"assets/vela.jpg","quasar":"assets/quasar.jpg","m87gal":"assets/m87gal.jpg","gravwave":"assets/gravwave.png","kepler186":"assets/kepler186.jpg","coma":"assets/coma.jpg","sombrero":"assets/sombrero.jpg","moon":"assets/moon.jpg"};
+</script>
+
+<script>
+(function(){
+"use strict";
+/* ============ Солнце ============ */
+var SUN = { k: "sun", n: "Солнце", lat: "Sol", R: 6.957e8, col: "#FFD066",
+  txt: "Наша звезда: шар плазмы, в котором 99,86 % всей массы Солнечной системы. Каждую секунду 600 миллионов тонн водорода превращаются в гелий, и часть массы уходит в свет — 4 миллиона тонн в секунду. Свет, родившийся в ядре, выбирается наружу десятки тысяч лет, потому что внутри так плотно, что фотон не может пролететь прямо; зато последние 150 миллионов километров до нас он проходит за 8 минут 20 секунд.",
+  d: [["Диаметр", "1 392 000 км"], ["Это как", "109 Земель в ряд"], ["Масса", "333 000 земных"], ["Поверхность", "5 500 °C"], ["Ядро", "15 млн °C"], ["Возраст", "4,6 млрд лет"], ["Осталось", "около 5 млрд лет"]],
+  src: "Снимок: NASA / обсерватория солнечной динамики SDO, ультрафиолет." };
+
+/* ============ планеты и карликовые планеты ============
+   el: [a (а.е.), e, i, L, ϖ, Ω] на J2000; rt — изменение за век */
+var PL = [
+  { k: "mercury", n: "Меркурий", lat: "Mercurius", R: 2.4397e6, col: "#9C8F84",
+    el: [0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593],
+    rt: [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081],
+    txt: "Самая маленькая планета и самая быстрая: 47 км/с. Днём +430 °C, ночью −180 °C — атмосферы, которая держала бы тепло, нет. Год длится 88 дней, а сутки — 176 дней: день здесь длиннее года. На полюсах, в вечно тёмных кратерах, лежит водяной лёд.",
+    d: [["Диаметр", "4 879 км"], ["От Солнца", "0,39 а.е."], ["Год", "88 дней"], ["Сутки", "176 дней"], ["Спутников", "нет"]],
+    src: "Снимок: NASA / зонд MESSENGER." },
+  { k: "venus", n: "Венера", lat: "Venus", R: 6.0518e6, col: "#D8B15E",
+    el: [0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255],
+    rt: [0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418],
+    txt: "Самая горячая планета — жарче Меркурия, хотя дальше от Солнца. Виновата плотная атмосфера из углекислого газа: она держит +465 °C по всей планете, днём и ночью, на полюсах и на экваторе. Давление у поверхности как под 900 метрами воды, а облака состоят из серной кислоты. Вращается в обратную сторону, и очень медленно.",
+    d: [["Диаметр", "12 104 км"], ["От Солнца", "0,72 а.е."], ["Год", "225 дней"], ["Сутки", "243 дня, назад"], ["Температура", "+465 °C везде"]],
+    src: "Снимок: NASA / JPL, радар зонда «Магеллан», цвет условный." },
+  { k: "earth", n: "Земля", lat: "Terra", R: 6.371e6, col: "#3B7FB5", home: true,
+    el: [1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0],
+    rt: [0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0],
+    txt: "Мы здесь. Единственное известное место во Вселенной, где есть жизнь. Жидкая вода, кислородная атмосфера, магнитное поле, прикрывающее нас от солнечного ветра, тектоника, перерабатывающая кору, и крупная Луна, удерживающая наклон оси, — всё сошлось одновременно. Атомы, из которых мы состоим, собраны в звёздах, которые взорвались до рождения Солнца.",
+    d: [["Диаметр", "12 742 км"], ["От Солнца", "1 а.е. = 150 млн км"], ["Год", "365,25 дня"], ["Сутки", "23 ч 56 мин"], ["Спутников", "1"]],
+    src: "Снимок: NASA, «Голубой шарик», экспедиция «Аполлон-17», 1972." },
+  { k: "mars", n: "Марс", lat: "Mars", R: 3.3895e6, col: "#B0533A",
+    el: [1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891],
+    rt: [0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343],
+    txt: "Красный от ржавчины в песке. Здесь стоит гора Олимп — 22 км, втрое выше Эвереста, и лежит каньон Долины Маринера длиной 4 000 км. Когда-то текли реки и, возможно, было целое море; сейчас вода осталась льдом на полюсах и под грунтом. Единственная планета, по которой ездят наши роботы, и главный кандидат на первый визит человека.",
+    d: [["Диаметр", "6 779 км"], ["От Солнца", "1,52 а.е."], ["Год", "687 дней"], ["Сутки", "24 ч 37 мин"], ["Спутников", "2"]],
+    src: "Снимок: NASA / зонд «Викинг» — Долины Маринера в центре." },
+  { k: "jupiter", n: "Юпитер", lat: "Iuppiter", R: 6.9911e7, col: "#C99A6B",
+    el: [5.20288700, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909],
+    rt: [-0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106],
+    txt: "Тяжелее всех остальных планет вместе взятых в 2,5 раза. Твёрдой поверхности нет: спускаясь, ты просто падал бы сквозь всё более плотный газ, пока он не станет жидким. Большое красное пятно — буря шириной больше Земли, идущая минимум 350 лет. Своей гравитацией Юпитер расчистил внутреннюю систему от части комет — возможно, поэтому на Земле хватило спокойных миллиардов лет для жизни.",
+    d: [["Диаметр", "139 820 км"], ["От Солнца", "5,20 а.е."], ["Год", "11,9 года"], ["Сутки", "9 ч 56 мин"], ["Спутников", "95"]],
+    src: "Снимок: NASA / JPL-Caltech / зонд «Юнона», обработка Kevin M. Gill (CC BY)." },
+  { k: "saturn", n: "Сатурн", lat: "Saturnus", R: 5.8232e7, col: "#D6C08A", ring: [7.4e7, 1.4e8],
+    el: [9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448],
+    rt: [-0.00125060, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794],
+    txt: "Кольца — миллиарды кусков льда и камня, от песчинки до дома. Ширина колец 280 000 км, а толщина местами всего 10 метров: если уменьшить кольца до размера листа бумаги, они окажутся в тысячу раз тоньше него. Сам Сатурн настолько неплотный, что в достаточно большом океане он бы плавал. Кольца молодые и постепенно осыпаются на планету — через сотню миллионов лет их не станет.",
+    d: [["Диаметр", "116 460 км"], ["От Солнца", "9,54 а.е."], ["Год", "29,5 года"], ["Кольца", "от 74 000 до 140 000 км"], ["Спутников", "274"]],
+    src: "Снимок: NASA / JPL / Институт космических исследований, зонд «Кассини», равноденствие 2009 года." },
+  { k: "uranus", n: "Уран", lat: "Uranus", R: 2.5362e7, col: "#8FC5CB",
+    el: [19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.95427630, 74.01692503],
+    rt: [-0.00196176, -0.00004397, -0.00242939, 428.48202785, 0.40805281, 0.04240589],
+    txt: "Лежит на боку: ось наклонена на 98°, поэтому Уран не крутится, а катится по орбите. Скорее всего, в юности его перевернуло столкновение с телом размером с Землю. Времена года длятся по 21 году, и на каждом полюсе по 42 года подряд то день, то ночь. Самая холодная планета: −224 °C, холоднее Нептуна, хотя ближе к Солнцу.",
+    d: [["Диаметр", "50 724 км"], ["От Солнца", "19,2 а.е."], ["Год", "84 года"], ["Наклон оси", "98°"], ["Спутников", "28"]],
+    src: "Снимок: NASA / «Вояджер-2», 1986 — единственный аппарат, который там был." },
+  { k: "neptune", n: "Нептун", lat: "Neptunus", R: 2.4622e7, col: "#3F5FAF",
+    el: [30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574],
+    rt: [0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664],
+    txt: "Самая ветреная планета: порывы до 2 100 км/ч, быстрее скорости звука на Земле. Его нашли не в телескоп, а на бумаге: Уран сбивался с расчётной орбиты, математики вычислили, где должен быть невидимый виновник, и телескоп нашёл планету почти в указанной точке — триумф ньютоновской механики. Один год здесь — 165 земных лет.",
+    d: [["Диаметр", "49 244 км"], ["От Солнца", "30,1 а.е."], ["Год", "164,8 года"], ["Ветер", "до 2 100 км/ч"], ["Спутников", "16"]],
+    src: "Снимок: NASA / «Вояджер-2», 1989." },
+  { k: "pluto", n: "Плутон", lat: "Pluto", R: 1.1883e6, col: "#C6B49B", dwarf: true,
+    el: [39.48211675, 0.24882730, 17.14001206, 238.92903833, 224.06891629, 110.30393684],
+    rt: [-0.00031596, 0.00005170, 0.00004818, 145.20780515, -0.04062942, -0.01183482],
+    txt: "С 1930 по 2006 год считался девятой планетой, потом правила уточнили: он не расчистил свою орбиту от соседей по поясу Койпера. На нём есть ледяные горы высотой 3 км, ледник из замороженного азота в форме сердца и, возможно, жидкий океан глубоко внутри. Орбита такая вытянутая, что иногда Плутон оказывается ближе к Солнцу, чем Нептун.",
+    d: [["Диаметр", "2 377 км"], ["От Солнца", "39,5 а.е. в среднем"], ["Год", "248 лет"], ["Спутников", "5"], ["Температура", "−230 °C"]],
+    src: "Снимок: NASA / зонд «Новые горизонты», 2015 — первый и пока единственный визит." },
+  { k: "ceres", n: "Церера", lat: "Ceres", R: 4.73e5, col: "#9A948C", dwarf: true,
+    el: [2.76596, 0.07845, 10.59, 249.87, 153.90, 80.30],
+    rt: [0, 0, 0, 7819.61, 0, 0],
+    txt: "Крупнейшее тело пояса астероидов и единственная карликовая планета внутри орбиты Нептуна. Сначала её объявили планетой (1801), потом астероидом, потом карликовой планетой — обычная история для науки, которая уточняет определения. Внутри может быть больше воды, чем во всех земных реках, а на дне кратера Оккатор нашли соляные пятна: там сквозь трещины выступал рассол.",
+    d: [["Диаметр", "940 км"], ["От Солнца", "2,77 а.е."], ["Год", "4,6 года"], ["Доля массы пояса", "около 1/3"]],
+    src: "Снимок: NASA / зонд Dawn, обработка Justin Cowart." },
+  { k: "vesta", n: "Веста", lat: "Vesta", R: 2.626e5, col: "#A79E90", dwarf: true,
+    el: [2.36179, 0.08874, 7.14, 202.80, 255.00, 103.80],
+    rt: [0, 0, 0, 9917.30, 0, 0],
+    txt: "Второй по массе объект пояса астероидов и самый яркий — его иногда видно невооружённым глазом. На южном полюсе у Весты гигантская вмятина от удара: выбитые тогда обломки до сих пор падают на Землю, и примерно каждый двадцатый найденный метеорит — кусочек именно Весты.",
+    d: [["Размер", "573 × 557 × 446 км"], ["От Солнца", "2,36 а.е."], ["Год", "3,6 года"], ["Метеоритов от неё", "около 5 % всех найденных"]],
+    src: "Снимок: NASA / JPL-Caltech, зонд Dawn." },
+  { k: "haumea", n: "Хаумеа", lat: "Haumea", R: 8.16e5, col: "#C8CCD2", dwarf: true,
+    el: [43.13, 0.19126, 28.19, 219.20, 1.20, 122.17],
+    rt: [0, 0, 0, 127.10, 0, 0],
+    txt: "Самая быстро вращающаяся крупная вещь в Солнечной системе: оборот за 3,9 часа. От этого её растянуло в форму дыни — 2 100 км в длину и 1 100 в поперечнике. У неё есть два спутника и собственное кольцо: первое найденное кольцо у карликовой планеты.",
+    d: [["Форма", "вытянутая, ~2 100 км"], ["От Солнца", "43 а.е."], ["Год", "283 года"], ["Сутки", "3,9 часа"], ["Кольцо", "есть"]],
+    src: "Рисунок: NASA — фотографий поверхности пока не существует." },
+  { k: "eris", n: "Эрида", lat: "Eris", R: 1.163e6, col: "#D6D8DC", dwarf: true,
+    el: [67.78, 0.44068, 44.04, 33.60, 187.55, 35.95],
+    rt: [0, 0, 0, 64.40, 0, 0],
+    txt: "Почти такая же большая, как Плутон, но тяжелее его. Именно её открытие в 2005 году заставило астрономов договориться, что считать планетой, — и Плутон вместе с Эридой стал карликовой планетой. Орбита сильно вытянута и наклонена на 44°: сейчас Эрида в три раза дальше Плутона.",
+    d: [["Диаметр", "2 326 км"], ["От Солнца", "38–98 а.е."], ["Год", "559 лет"], ["Спутник", "Дисномия"]],
+    src: "Рисунок: NASA / ESA — Эрида и её спутник глазами художника." },
+  { k: "halley", n: "Комета Галлея", lat: "1P/Halley", R: 5.5e3, col: "#8FD8E8", comet: true,
+    el: [17.834, 0.96714, 162.26, 238.00, 171.61, 59.40],
+    rt: [0, 0, 0, 478.09, 0, 0],
+    txt: "Первая комета, для которой предсказали возвращение: Галлей понял, что кометы 1531, 1607 и 1682 годов — одна и та же, и назвал год следующего появления. Она вернулась, уже после его смерти. Летит по орбите в обратную сторону относительно планет, ядро всего 15 км, а хвост при подходе к Солнцу вытягивается на миллионы километров. Следующий раз будет видна в 2061 году.",
+    d: [["Ядро", "15 × 8 км"], ["Орбита", "0,6 – 35 а.е."], ["Период", "75 лет"], ["Следующий визит", "2061 год"], ["Движение", "обратное"]],
+    src: "Снимок: NASA — комета Галлея в 1986 году." },
+  { k: null, n: "Седна", lat: "Sedna", R: 4.98e5, col: "#C86A54", dwarf: true,
+    el: [506.0, 0.8549, 11.93, 93.80, 95.70, 144.40],
+    rt: [0, 0, 0, 3.16, 0, 0],
+    txt: "Одно из самых далёких известных тел: её орбита уходит на 937 а.е. — в 30 раз дальше Нептуна. Один оборот — 11 400 лет. Никто не знает, как она попала на такую орбиту: возможно, её вытолкнула прошедшая рядом звезда, когда Солнце ещё жило в звёздном скоплении. Поверхность у неё одна из самых красных в Солнечной системе.",
+    d: [["Диаметр", "около 1 000 км"], ["Орбита", "76 – 937 а.е."], ["Год", "11 400 лет"], ["Температура", "−240 °C"]], src: "" }
+];
+
+/* ============ луны ============ a — радиус орбиты (м), T — период (сут) */
+var MOONS = [
+  { host: "earth", k: "moon", n: "Луна", R: 1.7374e6, a: 3.844e8, T: 27.32, col: "#9E9A92",
+    txt: "Самое дальнее место, где стоял человек: на ней были 12 людей, все в 1969–1972 годах. Повёрнута к нам всегда одной стороной, потому что один оборот вокруг себя занимает ровно столько же, сколько оборот вокруг Земли, — Земля её «пристегнула» приливами. Отодвигается от нас на 3,8 см в год, и это измеряют лазером по зеркалам, оставленным экспедициями. Скорее всего, родилась из обломков после удара по молодой Земле тела размером с Марс.",
+    d: [["Диаметр", "3 475 км"], ["Расстояние", "384 400 км"], ["Свет идёт", "1,3 секунды"], ["Оборот", "27,3 суток"], ["Гравитация", "1/6 земной"]],
+    src: "Снимок: NASA / зонд LRO — мозаика видимой стороны." },
+  { host: "mars", k: "phobos", n: "Фобос", R: 1.11e4, a: 9.376e6, T: 0.319, col: "#8C8378",
+    txt: "Картофелина 27 км в длину. Летает так низко и быстро, что с Марса видно, как она восходит на западе и садится на востоке дважды за сутки. Постепенно снижается и через 40 миллионов лет либо разобьётся о планету, либо развалится в кольцо.",
+    d: [["Размер", "27 × 22 × 18 км"], ["Расстояние", "9 376 км"], ["Оборот", "7 ч 39 мин"]],
+    src: "Снимок: ESA / Mars Express." },
+  { host: "mars", k: "deimos", n: "Деймос", R: 6.2e3, a: 2.346e7, T: 1.263, col: "#948B80",
+    txt: "Второй, ещё меньший спутник Марса — всего 12 км. С поверхности Марса выглядит просто яркой звёздочкой. Скорее всего, и Фобос, и Деймос — захваченные астероиды.",
+    d: [["Размер", "15 × 12 × 11 км"], ["Расстояние", "23 460 км"], ["Оборот", "30 ч"]],
+    src: "Снимок: NASA / зонд MRO." },
+  { host: "jupiter", k: "io", n: "Ио", R: 1.8216e6, a: 4.217e8, T: 1.769, col: "#D9C36A",
+    txt: "Самое вулканическое место Солнечной системы: 400 действующих вулканов, фонтаны серы на сотни километров вверх. Юпитер и соседние луны растягивают Ио гравитацией, её недра плавятся от трения — это называется приливным разогревом. Поверхность обновляется так быстро, что на ней почти нет кратеров.",
+    d: [["Диаметр", "3 643 км"], ["Расстояние", "421 700 км"], ["Вулканов", "около 400"], ["Оборот", "1,77 суток"]],
+    src: "Снимок: NASA / JPL / Университет Аризоны, зонд «Галилео»." },
+  { host: "jupiter", k: "europa", n: "Европа", R: 1.5608e6, a: 6.711e8, T: 3.551, col: "#C9B69A",
+    txt: "Под ледяной корой — океан глубиной до 100 км. Воды в нём вдвое больше, чем во всех океанах Земли. Поверхность исчерчена трещинами, а кратеров почти нет: лёд молодой и постоянно ломается. Одно из двух главных мест поиска внеземной жизни; к ней летит аппарат Europa Clipper, прибытие в 2030 году.",
+    d: [["Диаметр", "3 122 км"], ["Расстояние", "671 100 км"], ["Океан", "глубиной до 100 км"], ["Лёд сверху", "15–25 км"]],
+    src: "Снимок: NASA / JPL / DLR, зонд «Галилео»." },
+  { host: "jupiter", k: "ganymede", n: "Ганимед", R: 2.6341e6, a: 1.0704e9, T: 7.155, col: "#A79C8E",
+    txt: "Крупнейший спутник Солнечной системы — больше планеты Меркурий. Единственная луна со собственным магнитным полем, и у неё даже есть слабые полярные сияния. Под коркой тоже солёный океан. К нему летит европейский аппарат JUICE.",
+    d: [["Диаметр", "5 268 км"], ["Расстояние", "1 070 400 км"], ["Крупнее", "Меркурия"], ["Оборот", "7,2 суток"]],
+    src: "Снимок: NASA / JPL, зонд «Галилео»." },
+  { host: "jupiter", k: "callisto", n: "Каллисто", R: 2.4103e6, a: 1.8827e9, T: 16.689, col: "#8A8073",
+    txt: "Самая покрытая кратерами поверхность в Солнечной системе: её никто не обновлял 4 миллиарда лет, это буквально музей ранней истории. Радиация здесь слабее, чем у внутренних лун Юпитера, поэтому Каллисто считают вероятным местом будущей базы.",
+    d: [["Диаметр", "4 821 км"], ["Расстояние", "1 882 700 км"], ["Возраст поверхности", "4 млрд лет"]],
+    src: "Снимок: NASA / JPL, зонд «Галилео»." },
+  { host: "saturn", k: "mimas", n: "Мимас", R: 1.982e5, a: 1.855e8, T: 0.942, col: "#CBD2D8",
+    txt: "Маленькая луна с огромным кратером Гершель — 130 км при диаметре самой луны 396 км. Из-за него Мимас похож на «Звезду смерти» из «Звёздных войн», хотя кратер открыли раньше фильма. Под его льдом тоже, похоже, есть океан.",
+    d: [["Диаметр", "396 км"], ["Кратер Гершель", "130 км"], ["Расстояние", "185 500 км"]],
+    src: "Снимок: NASA / JPL / зонд «Кассини»." },
+  { host: "saturn", k: "enceladus", n: "Энцелад", R: 2.521e5, a: 2.380e8, T: 1.370, col: "#DCE4E8",
+    txt: "Маленький, 504 км, но из трещин на его южном полюсе прямо в космос бьют фонтаны солёной воды на сотни километров. «Кассини» пролетел через них и нашёл в струях соль, органику и водород — то есть под коркой есть океан и идут химические реакции, которыми могла бы питаться жизнь. Второе главное место её поиска.",
+    d: [["Диаметр", "504 км"], ["Расстояние", "238 000 км"], ["Гейзеры", "до 500 км"], ["Отражает света", "90 %"]],
+    src: "Снимок: NASA / JPL / зонд «Кассини»." },
+  { host: "saturn", k: "titan", n: "Титан", R: 2.5747e6, a: 1.2219e9, T: 15.945, col: "#C89A4E",
+    txt: "Единственная луна с плотной атмосферой — она даже плотнее земной. На Титане есть облака, дожди, реки, озёра и моря, но не из воды, а из жидкого метана при −180 °C. В 2005 году там сел зонд «Гюйгенс» и передал снимки с поверхности: галька из водяного льда в русле метановой реки. В 2028 году к нему полетит дрон-вертолёт Dragonfly.",
+    d: [["Диаметр", "5 150 км"], ["Расстояние", "1 221 900 км"], ["Атмосфера", "в 1,5 раза плотнее земной"], ["Температура", "−179 °C"]],
+    src: "Снимок: NASA / JPL-Caltech / зонд «Кассини»." },
+  { host: "saturn", k: "iapetus", n: "Япет", R: 7.345e5, a: 3.5613e9, T: 79.32, col: "#9E9488",
+    txt: "Луна-«инь-ян»: одна половина чёрная, как асфальт, другая белая, как снег. Тёмная сторона нагревается сильнее, лёд с неё испаряется и намерзает на светлой — контраст сам себя усиливает. Плюс у Япета есть загадочный горный хребет ровно по экватору, высотой 13 км.",
+    d: [["Диаметр", "1 469 км"], ["Расстояние", "3 561 000 км"], ["Оборот", "79 суток"], ["Хребет", "13 км по экватору"]],
+    src: "Снимок: NASA / JPL / зонд «Кассини»." },
+  { host: "uranus", k: "miranda", n: "Миранда", R: 2.357e5, a: 1.299e8, T: 1.413, col: "#B8BDC4",
+    txt: "Самая странная поверхность в системе: обрывы, борозды и уступ Верона высотой 20 км — самый высокий известный утёс, с него падать больше десяти минут. Похоже, Миранда когда-то была разбита и собралась обратно.",
+    d: [["Диаметр", "471 км"], ["Уступ Верона", "20 км"], ["Расстояние", "129 900 км"]],
+    src: "Снимок: NASA / «Вояджер-2»." },
+  { host: "uranus", k: "titania", n: "Титания", R: 7.884e5, a: 4.363e8, T: 8.706, col: "#A9A6A0",
+    txt: "Крупнейшая луна Урана. На ней видны каньоны длиной больше 1 500 км — кора растрескалась, когда внутренняя вода замерзала и расширялась. Всё, что мы о ней знаем, получено за один пролёт «Вояджера-2» в 1986 году.",
+    d: [["Диаметр", "1 578 км"], ["Расстояние", "436 300 км"], ["Оборот", "8,7 суток"]],
+    src: "Снимок: NASA / «Вояджер-2»." },
+  { host: "neptune", k: "triton", n: "Тритон", R: 1.3534e6, a: 3.548e8, T: 5.877, col: "#B9C2C9",
+    txt: "Летает вокруг Нептуна в обратную сторону — значит, родился не там, а был захвачен из пояса Койпера. На нём работают азотные гейзеры, поверхность холоднее −235 °C, и это одно из самых холодных мест, где вообще что-то происходит. Тритон медленно приближается к Нептуну и когда-нибудь станет кольцом.",
+    d: [["Диаметр", "2 707 км"], ["Расстояние", "354 800 км"], ["Температура", "−235 °C"], ["Движение", "обратное"]],
+    src: "Снимок: NASA / JPL / Геологическая служба США, «Вояджер-2»." },
+  { host: "pluto", k: "charon", n: "Харон", R: 6.06e5, a: 1.9591e7, T: 6.387, col: "#B0AAA2",
+    txt: "Половина размера Плутона — настолько крупный спутник, что они вращаются вокруг общего центра, как гантель, и всегда повёрнуты друг к другу одной стороной. Некоторые астрономы называют эту пару двойной карликовой планетой. На северном полюсе Харона тёмное красное пятно из органики, намёрзшей из атмосферы Плутона.",
+    d: [["Диаметр", "1 212 км"], ["Расстояние", "19 591 км"], ["Оборот", "6,4 суток"]],
+    src: "Снимок: NASA / зонд «Новые горизонты»." }
+];
+
+/* ============ аппараты: направление приблизительное, расстояние точное ============ */
+var PROBES = [
+  { n: "«Вояджер-1»", lat: "Voyager 1", au: 167, ang: 255, k: "voyager",
+    txt: "Самый далёкий рукотворный предмет. Запущен в 1977 году, прошёл Юпитер и Сатурн, в 2012 году вышел за границу солнечного ветра в межзвёздную среду и до сих пор отвечает на сигналы — радиоволне до него идти почти сутки. На борту золотая пластинка с музыкой, звуками Земли и приветствиями на 55 языках: письмо в будущее, которое почти наверняка никто не прочтёт.",
+    d: [["Дистанция", "167 а.е."], ["Скорость", "17 км/с"], ["Сигнал туда и обратно", "около 46 часов"], ["В пути", "с 1977 года"]],
+    src: "Снимок: NASA — макет аппарата «Вояджер»." },
+  { n: "«Вояджер-2»", lat: "Voyager 2", au: 140, ang: 291, k: null,
+    txt: "Единственный аппарат, побывавший у Урана и Нептуна: все снимки этих планет, которые ты когда-либо видел, сделаны им. Запущен в 1977 году, работает до сих пор, вышел в межзвёздную среду в 2018 году.",
+    d: [["Дистанция", "140 а.е."], ["Скорость", "15 км/с"], ["Посетил планет", "4"]], src: "" },
+  { n: "«Новые горизонты»", lat: "New Horizons", au: 62, ang: 200, k: "newhorizons",
+    txt: "Пролетел Плутон в 2015 году на скорости 14 км/с — притормозить было нечем, поэтому все снимки сделаны за один день. Потом сфотографировал Аррокот в поясе Койпера, самое далёкое тело, к которому подлетал аппарат. Сейчас летит дальше и ищет новые цели.",
+    d: [["Дистанция", "62 а.е."], ["Скорость", "14 км/с"], ["Пролетел Плутон", "14 июля 2015"]],
+    src: "Снимок: NASA — модель аппарата." },
+  { n: "«Пионер-10»", lat: "Pioneer 10", au: 137, ang: 78, k: null,
+    txt: "Первый аппарат, прошедший пояс астероидов и Юпитер (1973). Связь с ним потеряна в 2003 году — он летит молча в сторону Альдебарана, до которого доберётся через 2 миллиона лет. На борту пластинка с рисунком человека и картой пути к Земле.",
+    d: [["Дистанция", "137 а.е."], ["Связь потеряна", "в 2003 году"], ["Летит к", "Альдебарану"]], src: "" }
+];
+
+/* ============ аппараты у Земли (видны на близком масштабе) ============ */
+var NEAR_EARTH = [
+  { n: "Телескоп «Джеймс Уэбб»", lat: "JWST", d: 1.5e9, ang: 20, k: "jwst",
+    txt: "Самый большой космический телескоп: зеркало 6,5 м из 18 золочёных сегментов. Стоит в точке Лагранжа L2 — в 1,5 млн км от Земли, всегда с ночной стороны, прикрытый от Солнца щитом размером с теннисный корт. Смотрит в инфракрасном свете и поэтому видит самые далёкие галактики, свет которых растянут расширением Вселенной. Развернулся в космосе с первого раза, хотя это была последовательность из 344 критических операций.",
+    d: [["Расстояние", "1,5 млн км"], ["Зеркало", "6,5 м"], ["Температура зеркала", "−233 °C"], ["Работает", "с 2022 года"]],
+    src: "Снимок: NASA — телескоп перед запуском." },
+  { n: "Телескоп «Хаббл»", lat: "HST", d: 6.9e6, ang: 140, k: "hubble",
+    txt: "Работает на орбите с 1990 года — тридцать пять лет. Сразу после запуска выяснилось, что зеркало отшлифовано с ошибкой в 2 микрона, и снимки размыты; в 1993 году астронавты прилетели и поставили корректирующую оптику — как очки. После этого он сделал самые известные астрономические снимки в истории и измерил скорость расширения Вселенной.",
+    d: [["Высота орбиты", "540 км"], ["Оборот вокруг Земли", "95 минут"], ["Зеркало", "2,4 м"], ["Работает", "с 1990 года"]],
+    src: "Снимок: NASA — «Хаббл» после последнего ремонта, 2009." }
+];
+
+
+/* ============ звёзды и туманности ============
+   [имя, ключ фото, l, b, расстояние (св. лет), цвет, текст, факты, источник, вид] */
+var STARS = [
+  ["Проксима Центавра", "proxima", 313.9, -1.9, 4.246, "#E2765A", "Ближайшая к Солнцу звезда — маленький тусклый красный карлик, невидимый без телескопа. У неё есть планета размером с Землю в зоне, где может быть жидкая вода, и ещё как минимум одна. Проксима часто вспыхивает, и такие вспышки, вероятно, давно сдули атмосферы у её планет. Самому быстрому нашему аппарату лететь туда 73 000 лет.", [["Расстояние", "4,25 св. года"], ["Тип", "красный карлик"], ["Ярче Солнца", "в 600 раз слабее"], ["Планет", "не меньше 2"]], "Снимок: ESA / телескоп «Хаббл» (CC BY 4.0).", "звезда"],
+  ["Альфа Кентавра A и B", null, 315.7, -0.7, 4.365, "#FFE9B0", "Двойная звезда, ближайшая к нам солнцеподобная. A — почти копия Солнца, B чуть меньше и холоднее; вместе с Проксимой они образуют тройную систему. Обращаются друг вокруг друга за 80 лет на расстоянии от 11 до 36 а.е. — примерно как от Солнца до Сатурна и обратно.", [["Расстояние", "4,37 св. года"], ["Звёзд", "3 в системе"], ["Период обращения", "80 лет"]], "", "звезда"],
+  ["Звезда Барнарда", null, 31.0, 14.1, 5.96, "#E08A5A", "Летит по небу быстрее всех известных звёзд: за 180 лет проходит по небу расстояние, равное видимому размеру Луны. Красный карлик возрастом около 10 миллиардов лет — вдвое старше Солнца. В 2024 году у неё нашли планету массой в треть земной.", [["Расстояние", "5,96 св. года"], ["Собственное движение", "10,3\" в год"], ["Возраст", "около 10 млрд лет"]], "", "звезда"],
+  ["Вольф 359", null, 244.1, 56.1, 7.86, "#E2765A", "Один из самых тусклых известных красных карликов: светит в 30 000 раз слабее Солнца, и на его поверхности всего 2 800 °C. Вспыхивающая звезда — яркость иногда резко подскакивает.", [["Расстояние", "7,86 св. года"], ["Тип", "красный карлик"], ["Температура", "2 800 °C"]], "", "звезда"],
+  ["Сириус", "sirius", 227.2, -8.9, 8.6, "#CFE2F5", "Самая яркая звезда нашего неба — не потому, что огромная, а потому что близкая и вдвое горячее Солнца. Рядом с ней крошечный белый карлик Сириус B: остаток звезды, которая уже прожила свою жизнь. Он размером с Землю, но массой как Солнце, и его открыли по тому, как Сириус слегка вилял.", [["Расстояние", "8,6 св. года"], ["Ярче Солнца", "в 25 раз"], ["Спутник", "белый карлик"], ["Температура", "9 700 °C"]], "Снимок: NASA / ESA, телескоп «Хаббл» — Сириус B видно как точку слева снизу.", "звезда"],
+  ["Эпсилон Эридана", null, 195.8, -48.1, 10.48, "#FFD9A0", "Молодая звезда, похожая на Солнце, с пылевым диском и как минимум одной планетой-гигантом. Так, вероятно, выглядела наша система в юности. Одна из первых целей поиска радиосигналов в 1960 году.", [["Расстояние", "10,5 св. года"], ["Возраст", "около 800 млн лет"], ["Есть", "пылевой диск"]], "", "звезда"],
+  ["Процион", null, 213.7, 13.0, 11.46, "#F2F4FF", "Восьмая по яркости звезда неба, тоже с белым карликом в паре. Вместе с Сириусом и Бетельгейзе образует «зимний треугольник» — заметный ориентир на зимнем небе.", [["Расстояние", "11,5 св. года"], ["Ярче Солнца", "в 7 раз"], ["Спутник", "белый карлик"]], "", "звезда"],
+  ["61 Лебедя", null, 82.3, -5.8, 11.4, "#FFCE8A", "Первая звезда в истории, до которой измерили расстояние: Фридрих Бессель в 1838 году поймал её параллакс. До этого момента никто не знал, насколько вообще далеко звёзды, — космос в тот день впервые получил размер.", [["Расстояние", "11,4 св. года"], ["Измерено", "в 1838 году"], ["Звёзд", "2"]], "", "звезда"],
+  ["Тау Кита", null, 173.1, -73.4, 11.9, "#FFE2AE", "Ближайшая одиночная звезда, похожая на Солнце. Вокруг неё есть планеты и в пять раз больше пыли и обломков, чем у нас, — значит, метеоритные бомбардировки там куда чаще. Любимая цель фантастов.", [["Расстояние", "11,9 св. года"], ["Тип", "почти как Солнце"], ["Пыли", "в 5 раз больше"]], "", "звезда"],
+  ["Альтаир", null, 47.7, -8.9, 16.7, "#EAF0FF", "Крутится настолько быстро — оборот за 9 часов, — что сплющена: экватор на 20 % шире полюсов. Одна из вершин «летнего треугольника».", [["Расстояние", "16,7 св. года"], ["Сутки", "9 часов"], ["Сплющенность", "20 %"]], "", "звезда"],
+  ["Глизе 581", null, 354.0, 38.0, 20.4, "#E08A5A", "Красный карлик, вокруг которого нашли планеты — и одна из них, Глизе 581g, была первым объявленным кандидатом на «вторую Землю» в зоне обитаемости. Позже её существование поставили под сомнение: часть сигналов оказалась шумом от активности самой звезды. Хороший пример того, как наука отзывает свои же выводы.", [["Расстояние", "20,4 св. года"], ["Планет подтверждено", "3"], ["Спорных", "1–2"]], "", "звезда"],
+  ["Вега", null, 67.4, 19.2, 25.0, "#DCE6FF", "Вторая по яркости звезда северного неба и первая звезда, которую сфотографировали, — в 1850 году. Вокруг неё пылевой диск, а через 12 000 лет из-за качания земной оси именно Вега станет Полярной звездой.", [["Расстояние", "25 св. лет"], ["Ярче Солнца", "в 40 раз"], ["Станет Полярной", "через 12 000 лет"]], "", "звезда"],
+  ["Фомальгаут", null, 20.5, -64.9, 25.1, "#EDF1FF", "Окружена ярким пылевым кольцом, которое прямо видно на снимках «Хаббла», — молодая система в процессе сборки планет. Кольцо резко очерчено изнутри, будто его подметает невидимая планета.", [["Расстояние", "25,1 св. года"], ["Возраст", "440 млн лет"], ["Пылевое кольцо", "радиусом 133 а.е."]], "", "звезда"],
+  ["Поллукс", null, 192.2, 23.4, 33.8, "#FFD08A", "Ближайший к нам оранжевый гигант — постаревшая звезда, раздувшаяся в 9 раз. У неё есть планета-гигант вдвое тяжелее Юпитера.", [["Расстояние", "33,8 св. года"], ["Радиус", "9 солнечных"], ["Планета", "есть"]], "", "звезда"],
+  ["Арктур", null, 15.1, 69.1, 36.7, "#FFC46A", "Самая яркая звезда северного неба. Красный гигант возрастом 7 млрд лет — так будет выглядеть Солнце ближе к концу жизни. Летит сквозь диск Галактики почти поперёк: скорее всего, пришёл из другой, поглощённой галактики.", [["Расстояние", "36,7 св. года"], ["Радиус", "25 солнечных"], ["Возраст", "7 млрд лет"]], "", "звезда"],
+  ["TRAPPIST-1", null, 69.5, -56.7, 40.7, "#D8604A", "Крошечная холодная звезда чуть больше Юпитера, вокруг которой обращаются <b>семь</b> планет размером с Землю — три из них в зоне, где может быть жидкая вода. Все семь уместились бы внутри орбиты Меркурия, и с поверхности одной планеты соседние выглядели бы крупнее нашей Луны. Самая интересная известная система после нашей.", [["Расстояние", "40,7 св. года"], ["Планет", "7"], ["В зоне обитаемости", "3"], ["Год ближайшей планеты", "1,5 суток"]], "", "звезда"],
+  ["Капелла", null, 162.6, 4.6, 42.9, "#FFE7B8", "На самом деле четыре звезды: две гигантские обращаются друг вокруг друга за 104 дня, и ещё пара красных карликов поодаль.", [["Расстояние", "42,9 св. года"], ["Звёзд в системе", "4"]], "", "звезда"],
+  ["51 Пегаса", null, 90.1, -34.7, 50.6, "#FFE0A8", "Здесь в 1995 году нашли первую планету у нормальной звезды — и получили за это Нобелевскую премию. Планета оказалась газовым гигантом, обращающимся за 4 дня почти вплотную к звезде; таких «горячих юпитеров» теория не предсказывала, и учебники пришлось переписать. С этого открытия началась вся наука об экзопланетах: сейчас их известно больше 6 000.", [["Расстояние", "50,6 св. года"], ["Открытие", "1995 год"], ["Год планеты", "4,2 суток"], ["Нобель", "2019"]], "", "звезда"],
+  ["Альдебаран", null, 181.0, -20.2, 65.3, "#FFB870", "Красный глаз созвездия Тельца, оранжевый гигант в 44 раза шире Солнца. Мимо него через 2 миллиона лет пролетит «Пионер-10».", [["Расстояние", "65,3 св. года"], ["Радиус", "44 солнечных"]], "", "звезда"],
+  ["Гиады", null, 180.0, -22.3, 153, "#CFE0FF", "Ближайшее к нам рассеянное скопление: несколько сотен звёзд, родившихся вместе 625 миллионов лет назад и до сих пор летящих одной группой. По нему калибруют расстояния до более далёких скоплений.", [["Расстояние", "153 св. года"], ["Возраст", "625 млн лет"], ["Звёзд", "несколько сотен"]], "", "скопление"],
+  ["Плеяды", "pleiades", 166.6, -23.5, 444, "#BFD4FF", "«Семь сестёр» — молодое рассеянное скопление, видное невооружённым глазом как горстка звёзд. Больше тысячи звёзд, которым всего около 100 миллионов лет; они ещё не успели разбежаться и до сих пор укутаны в остатки газа, отражающего их голубой свет. Упоминаются во всех древних культурах, от Гомера до австралийских аборигенов.", [["Расстояние", "444 св. года"], ["Звёзд", "более 1 000"], ["Возраст", "100 млн лет"]], "Снимок: NASA / ESA / AURA / Caltech.", "скопление"],
+  ["Полярная звезда", null, 123.3, 26.5, 447, "#FFF0D0", "Стоит почти точно над земным Северным полюсом, поэтому не двигается по небу и указывает север. Это сверхгигант в 1 260 раз ярче Солнца и вдобавок пульсирующая переменная — её размер слегка меняется с периодом 4 дня.", [["Расстояние", "447 св. лет"], ["Ярче Солнца", "в 1 260 раз"], ["Пульсации", "период 4 суток"]], "", "звезда"],
+  ["Туманность Улитка", "helix", 36.2, -56.8, 655, "#5FC8BE", "То, что остаётся от звезды вроде Солнца: она сбросила внешние слои, и они разлетаются светящимся пузырём, а в центре осталcя белый карлик. На снимках похоже на глаз. Через 5 миллиардов лет так же закончит Солнце.", [["Расстояние", "655 св. лет"], ["Диаметр", "2,5 св. года"], ["В центре", "белый карлик"]], "Снимок: NASA / ESA, телескоп «Хаббл».", "туманность"],
+  ["Туманность Ориона", "orion", 209.0, -19.4, 1344, "#5FC8BE", "Ближайший к нам роддом звёзд: облако газа, в котором прямо сейчас рождаются новые солнца. Телескопы разглядели в нём сотни дисков вокруг молодых звёзд — так выглядела Солнечная система 4,6 миллиарда лет назад. Видна невооружённым глазом как размытая звёздочка в «мече» Ориона.", [["Расстояние", "1 344 св. года"], ["Поперёк", "24 св. года"], ["Молодых звёзд", "около 3 000"]], "Снимок: NASA / ESA, телескоп «Хаббл», мозаика 2006 года.", "туманность"],
+  ["Туманность Конская Голова", "horsehead", 206.9, -16.8, 1375, "#9AA6EE", "Тёмный столб холодной пыли на фоне светящегося водорода. Пыль не светится сама — мы видим её силуэт. Через 5 миллионов лет столб развеется, так что это временная фигура.", [["Расстояние", "1 375 св. лет"], ["Высота столба", "3,5 св. года"], ["Исчезнет через", "5 млн лет"]], "Снимок: NASA / ESA, телескоп «Хаббл».", "туманность"],
+  ["Туманность Вуаль", "veil", 74.0, -8.5, 2400, "#63C3B8", "Остаток звезды, взорвавшейся 10–20 тысяч лет назад. Разлетающиеся клочья уже растянулись на 110 световых лет — на небе это шесть видимых размеров Луны. Взрыв точно видели люди позднего каменного века.", [["Расстояние", "2 400 св. лет"], ["Размер", "110 св. лет"], ["Взрыв", "10–20 тыс. лет назад"]], "Снимок: NASA / ESA (CC BY 3.0).", "туманность"],
+  ["Туманность Кольцо", "ring", 63.2, 13.9, 2570, "#5FC8BE", "Ещё одна сброшенная оболочка умирающей звезды, вид почти точно вдоль трубки — поэтому кольцо. Расширяется со скоростью 20 км/с.", [["Расстояние", "2 570 св. лет"], ["Возраст", "около 7 000 лет"]], "Снимок: NASA / ESA, телескоп «Хаббл».", "туманность"],
+  ["Крабовидная туманность", "crab", 184.6, -5.8, 6500, "#9AA6EE", "Остаток звезды, взорвавшейся в 1054 году: вспышку записали китайские, японские и арабские астрономы — её было видно днём три недели. В центре крутится нейтронная звезда, делая 30 оборотов в секунду и подсвечивая всю туманность. Первый объект, для которого удалось связать историческую запись, взрыв и остаток.", [["Расстояние", "6 500 св. лет"], ["Взрыв видели", "в 1054 году"], ["В центре", "пульсар, 30 об/с"], ["Размер", "11 св. лет"]], "Снимок: NASA / ESA, телескоп «Хаббл».", "туманность"],
+  ["Столпы Творения", "pillars", 17.0, 0.8, 7000, "#63C3B8", "Самый известный астрономический снимок: колонны холодного газа в туманности Орла, внутри которых рождаются звёзды. Свет и ветер молодых звёзд снаружи медленно испаряют столбы, поэтому они и торчат — это остатки более плотного газа. Каждая колонна в несколько световых лет высотой.", [["Расстояние", "7 000 св. лет"], ["Высота столбов", "4–5 св. лет"], ["Снято", "1995 и 2014"]], "Снимок: NASA / ESA, телескоп «Хаббл», версия 2014 года.", "туманность"],
+  ["Эта Киля", "etacar", 287.6, -0.6, 7500, "#E2765A", "Одна из самых массивных известных звёзд: примерно 100 солнечных масс. В 1837 году она устроила «Великую вспышку» — на несколько лет стала второй по яркости звездой неба, сбросив 10 солнечных масс вещества, и всё же не умерла. Взорвётся сверхновой в геологически скором времени, и это будет видно днём.", [["Расстояние", "7 500 св. лет"], ["Масса", "около 100 солнечных"], ["Ярче Солнца", "в 5 млн раз"], ["Великая вспышка", "1837–1856"]], "Снимок: NASA / ESA — туманность Гомункул вокруг звезды.", "звезда"],
+  ["Туманность Карина", "carina", 287.4, -0.6, 7500, "#5FC8BE", "Гигантская область звездообразования, в семь раз больше Туманности Ориона, и одна из самых красивых на снимках. Внутри — самые массивные звёзды нашей Галактики, включая Эту Киля.", [["Расстояние", "7 500 св. лет"], ["Поперёк", "300 св. лет"]], "Снимок: ESO (CC BY 4.0).", "туманность"],
+  ["UY Щита", null, 19.9, -1.6, 9500, "#C24A38", "Один из крупнейших известных объектов вообще: радиус около 1 700 солнечных. Поставь его на место Солнца — и он проглотит орбиту Юпитера. Самолёту облетать его пришлось бы около 3 000 лет. При этом весит он всего в 7–10 раз больше Солнца: это раздутая оболочка, плотность которой меньше плотности воздуха.", [["Расстояние", "9 500 св. лет"], ["Радиус", "около 1 700 солнечных"], ["Ярче Солнца", "в 340 000 раз"]], "", "звезда"],
+  ["Кассиопея A", "casa", 111.7, -2.1, 11000, "#E2765A", "Самый молодой известный остаток сверхновой в нашей Галактике: звезда взорвалась около 1680 года. Именно в таких взрывах рождаются кальций, железо и другие тяжёлые элементы — кальций в твоих костях и железо в крови сделаны внутри звёзд и разбросаны такими вспышками. В этом остатке нашли достаточно кальция на миллиарды человеческих скелетов.", [["Расстояние", "11 000 св. лет"], ["Взрыв", "около 1680 года"], ["Размер", "10 св. лет"], ["В центре", "нейтронная звезда"]], "Снимок: NASA / JPL-Caltech, телескоп «Спитцер».", "туманность"],
+  ["Пульсар в Парусах", "vela", 263.6, -2.8, 959, "#9AA6EE", "Нейтронная звезда, оставшаяся от взрыва 11 000 лет назад. Делает 11 оборотов в секунду и выбрасывает струю частиц длиной в световой год, которая колышется, как садовый шланг. Один из первых пульсаров, у которых заметили, что вращение постепенно замедляется.", [["Расстояние", "959 св. лет"], ["Оборотов в секунду", "11"], ["Диаметр", "около 20 км"]], "Снимок: NASA / обсерватория «Чандра», рентген.", "нейтронная звезда"],
+  ["Омега Кентавра", "omegacen", 309.1, 15.0, 15800, "#FFE9C0", "Самое яркое шаровое скопление: около 10 миллионов очень старых звёзд, набитых в шар 150 световых лет. В центре они расположены так плотно, что небо там было бы залито светом сотен звёзд ярче Венеры. Вероятно, это ядро карликовой галактики, которую Млечный Путь когда-то съел.", [["Расстояние", "15 800 св. лет"], ["Звёзд", "около 10 млн"], ["Возраст", "12 млрд лет"]], "Снимок: ESO (CC BY 4.0).", "скопление"],
+  ["Карликовая галактика в Стрельце", null, 5.6, -14.2, 65000, "#B0A8C0", "Маленькая галактика, которую Млечный Путь прямо сейчас разрывает и поглощает: её звёзды растянуты в поток, обвивающий всю нашу Галактику. Такое случалось много раз — большие галактики растут, съедая маленьких. Часть звёзд вокруг нас родом из таких съеденных галактик.", [["Расстояние", "65 000 св. лет"], ["Состояние", "разрывается"], ["Звёздный поток", "обвивает Галактику"]], "", "галактика"]
+];
+
+/* ============ галактики, скопления, сверхструктуры ============
+   [имя, фото, l, b, расстояние (св. лет), цвет, вид, текст, факты, источник] */
+var GALS = [
+  ["Стрелец A*", "sgra", 0, 0, 26670, "#FFB03A", "bh", "Сверхмассивная чёрная дыра в центре Млечного Пути: 4,3 миллиона масс Солнца, сжатые в шар размером с орбиту Меркурия. Тридцать лет астрономы следили за звёздами, летающими вокруг невидимой точки — одна из них, S2, проносится мимо со скоростью 7 600 км/с, — и по их орбитам вычислили массу. За это дали Нобелевскую премию 2020 года, а в 2022 году дыру наконец сфотографировали. Вокруг неё обращается вся Галактика: мы делаем круг за 230 миллионов лет.", [["Расстояние", "26 700 св. лет"], ["Масса", "4,3 млн Солнц"], ["Горизонт событий", "24 млн км"], ["Наша скорость", "230 км/с"]], "Снимок: коллаборация «Телескоп горизонта событий», 2022 (CC BY 4.0)."],
+  ["Большое Магелланово Облако", "lmc", 280.5, -32.9, 163000, "#C7CEE0", "gal", "Ближайшая крупная галактика-спутник Млечного Пути, видная невооружённым глазом из южного полушария. В 1987 году в ней вспыхнула ближайшая за 400 лет сверхновая: от неё поймали не только свет, но и нейтрино — 24 частицы, прилетевшие на несколько часов раньше света. Это был первый раз, когда звезду наблюдали одновременно двумя разными способами.", [["Расстояние", "163 000 св. лет"], ["Звёзд", "около 20 млрд"], ["Сверхновая", "1987 год"]], "Снимок: NASA / Исследовательский центр Эймса."],
+  ["Туманность Тарантул", "tarantula", 279.5, -31.7, 163000, "#5FC8BE", "neb", "Самая большая известная область звездообразования в ближней Вселенной, внутри Большого Магелланова Облака. Если бы она была на месте Туманности Ориона, то отбрасывала бы тени по ночам. Внутри — звезда R136a1 массой около 200 солнечных, самая массивная из известных.", [["Расстояние", "163 000 св. лет"], ["Поперёк", "650 св. лет"], ["Самая массивная звезда", "около 200 Солнц"]], "Снимок: ESO / телескоп TRAPPIST (CC BY 4.0)."],
+  ["Малое Магелланово Облако", null, 302.8, -44.3, 200000, "#C7CEE0", "gal", "Второй крупный спутник Млечного Пути. С Большим Облаком его связывает Магелланов поток — газовый мост, вытянутый гравитацией. Обе галактики, скорее всего, будут поглощены нашей.", [["Расстояние", "200 000 св. лет"], ["Звёзд", "около 3 млрд"]], ""],
+  ["Галактика Андромеды", "andromeda", 121.2, -21.6, 2537000, "#CFE2F5", "gal", "Ближайшая большая галактика и самый далёкий объект, видимый невооружённым глазом: свет, который попадает тебе в глаз, вышел оттуда 2,5 миллиона лет назад, когда на Земле ещё не было людей. В 1924 году именно измерение расстояния до неё доказало, что за пределами Млечного Пути есть другие галактики, — Вселенная в тот день выросла в тысячи раз. Летит нам навстречу со скоростью 110 км/с: через 4 миллиарда лет мы сольёмся в одну гигантскую галактику. Звёзды при этом почти наверняка не столкнутся — между ними слишком много пустоты.", [["Расстояние", "2,54 млн св. лет"], ["Звёзд", "около 1 трлн"], ["Поперёк", "220 000 св. лет"], ["Столкновение", "через 4 млрд лет"]], "Снимок: Adam Evans (CC BY 2.0)."],
+  ["Галактика Треугольника", null, 133.6, -31.3, 2730000, "#BFD4FF", "gal", "Третья по величине галактика Местной группы, возможно, спутник Андромеды. В ней есть область звездообразования NGC 604 — в сто раз больше Туманности Ориона.", [["Расстояние", "2,73 млн св. лет"], ["Звёзд", "около 40 млрд"]], ""],
+  ["Галактика Боде", "m81", 142.1, 40.9, 12000000, "#CFE2F5", "gal", "Красивая спиральная галактика, центр небольшой группы. Её гравитация раскачивает соседнюю M82, вызывая там бурное звездообразование.", [["Расстояние", "12 млн св. лет"], ["Тип", "спиральная"]], "Снимок: Ken Crawford (CC BY 2.0)."],
+  ["Галактика Сигара", "m82", 141.4, 40.6, 12000000, "#E2A06A", "gal", "Галактика со взрывным звездообразованием: звёзды рождаются в десять раз быстрее, чем у нас, а из центра вырываются потоки горячего газа на тысячи световых лет. Разогнало её гравитационное сближение с соседкой M81.", [["Расстояние", "12 млн св. лет"], ["Звёзд рождается", "в 10 раз быстрее"], ["Выбросы газа", "на 10 000 св. лет"]], "Снимок: NASA / ESA, телескоп «Хаббл»."],
+  ["Центавр A", null, 309.5, 19.4, 12400000, "#D8C4B0", "gal", "Ближайшая активная галактика: из её центральной чёрной дыры бьют струи вещества длиной миллион световых лет, видимые в радиодиапазоне. Через центр проходит тёмная полоса пыли — след поглощённой спиральной галактики.", [["Расстояние", "12,4 млн св. лет"], ["Джеты", "1 млн св. лет"], ["Масса чёрной дыры", "55 млн Солнц"]], ""],
+  ["Галактика Водоворот", "m51", 104.9, 68.6, 23000000, "#CFE2F5", "gal", "Классическая спиральная галактика, повёрнутая к нам плашмя, — по ней в 1845 году впервые разглядели спиральные рукава, задолго до того, как узнали, что это вообще другая галактика. Прямо сейчас она разрывает маленькую галактику-соседку, и та тянет её рукав.", [["Расстояние", "23 млн св. лет"], ["Поперёк", "76 000 св. лет"], ["Рукава открыты", "в 1845 году"]], "Снимок: NASA / ESA, телескоп «Хаббл»."],
+  ["Галактика Сомбреро", "sombrero", 299.0, 51.2, 31000000, "#D8CBB4", "gal", "Видна почти с ребра, с яркой шляпой-балджем и тонкой пыльной полосой. Вокруг неё около 2 000 шаровых скоплений — в десять раз больше, чем у Млечного Пути.", [["Расстояние", "31 млн св. лет"], ["Шаровых скоплений", "около 2 000"]], "Снимок: NASA / ESA, телескоп «Хаббл»."],
+  ["Галактика M87", "m87gal", 283.8, 74.5, 53500000, "#E0D8C8", "gal", "Гигантская эллиптическая галактика в центре скопления Девы: в ней несколько триллионов звёзд, вдвое больше, чем в Млечном Пути, и почти нет газа — новые звёзды в ней уже не рождаются. Из центра вырывается джет длиной 5 000 световых лет, который видно даже в небольшие телескопы.", [["Расстояние", "53,5 млн св. лет"], ["Звёзд", "несколько трлн"], ["Джет", "5 000 св. лет"]], "Снимок: NASA / ESA, телескоп «Хаббл»."],
+  ["Чёрная дыра M87*", "m87", 283.8, 74.49, 53500000, "#FFB03A", "bh", "Первая чёрная дыра, которую сфотографировали, — снимок опубликовали 10 апреля 2019 года. Она весит 6,5 миллиарда Солнц, а её горизонт событий шире всей Солнечной системы. Чтобы её увидеть, восемь радиотелескопов по всей Земле работали как один инструмент размером с планету, и данных получилось столько, что их везли на самолётах на жёстких дисках. Тёмный круг в центре — тень горизонта событий, светящееся кольцо — раскалённый газ.", [["Расстояние", "53,5 млн св. лет"], ["Масса", "6,5 млрд Солнц"], ["Горизонт событий", "40 млрд км"], ["Снята", "2019 год"]], "Снимок: коллаборация «Телескоп горизонта событий» (CC BY 4.0)."],
+  ["Скопление Девы", null, 283.8, 74.5, 53800000, "#9AA6EE", "clu", "Ближайшее большое скопление галактик: около 1 300 галактик в одном узле космической паутины. Его гравитация тянет к себе всю нашу Местную группу — мы падаем в его сторону со скоростью 400 км/с, хотя пространство между нами расширяется быстрее, так что мы никогда не долетим.", [["Расстояние", "53,8 млн св. лет"], ["Галактик", "около 1 300"], ["Поперёк", "15 млн св. лет"]], ""],
+  ["Скопление Печи", null, 236.7, -53.6, 62000000, "#8B97D8", "clu", "Второе по близости скопление галактик, в южном небе. Около 60 крупных галактик; сквозь него удобно смотреть на далёкую Вселенную.", [["Расстояние", "62 млн св. лет"], ["Галактик", "около 60"]], ""],
+  ["Галактики Антенны", "antennae", 287.0, 42.0, 45000000, "#E2A06A", "gal", "Две сталкивающиеся галактики: их гравитация выбросила две длинные «антенны» из звёзд, а в месте столкновения вспыхнуло массовое рождение звёзд. Так через 4 миллиарда лет будет выглядеть встреча Млечного Пути с Андромедой.", [["Расстояние", "45 млн св. лет"], ["Хвосты", "500 000 св. лет"], ["Столкновение началось", "600 млн лет назад"]], "Снимок: NASA / ESA, телескоп «Хаббл» (CC BY 4.0)."],
+  ["Великий Аттрактор", null, 307.0, 9.0, 250000000, "#E2765A", "clu", "Область, к которой летит вся наша часть Вселенной, включая Млечный Путь, — со скоростью 600 км/с. Разглядеть её мешает диск нашей собственной Галактики: она прячется прямо за «зоной избегания», где пыль закрывает вид. Знать, что нас куда-то тянет, и не видеть куда — это довольно точный портрет современной астрономии.", [["Расстояние", "около 250 млн св. лет"], ["Наша скорость к ней", "600 км/с"], ["Мешает", "пыль нашей Галактики"]], ""],
+  ["Скопление Волос Вероники", "coma", 58.0, 88.0, 321000000, "#8B97D8", "clu", "Одно из самых плотных известных скоплений: больше 1 000 крупных галактик. Именно здесь в 1933 году Фриц Цвикки заметил, что галактики движутся слишком быстро — по видимой массе скопление должно было давно разлететься. Так впервые появилась идея тёмной материи, и её сорок лет не принимали всерьёз.", [["Расстояние", "321 млн св. лет"], ["Галактик", "более 1 000"], ["Здесь нашли", "первый след тёмной материи"]], "Снимок: NASA / ESA, телескоп «Хаббл»."],
+  ["Сверхскопление Шепли", null, 312.0, 31.0, 650000000, "#7F8CD0", "clu", "Крупнейшая концентрация массы в нашей части Вселенной: несколько десятков богатых скоплений галактик. Возможно, именно оно тянет нас, а Великий Аттрактор — лишь его ближняя часть.", [["Расстояние", "650 млн св. лет"], ["Скоплений", "несколько десятков"]], ""],
+  ["Пустота Волопаса", null, 208.0, 70.0, 700000000, "#4A5480", "void", "Огромная почти пустая область: шар диаметром 330 миллионов световых лет, в котором нашли всего около 60 галактик вместо ожидаемых десятков тысяч. Если бы Млечный Путь оказался в её центре, мы бы не знали о существовании других галактик до 1960-х годов — небо вокруг было бы просто пустым.", [["Расстояние", "700 млн св. лет"], ["Диаметр", "330 млн св. лет"], ["Галактик внутри", "около 60"]], ""],
+  ["Великая стена Слоуна", null, 40.0, 50.0, 1000000000, "#6E7CA8", "wall", "Нить из галактик длиной 1,4 миллиарда световых лет — одна из крупнейших известных структур. Дальше этого масштаба Вселенная выглядит уже однородной: стен и пустот больше не становится, и это важно — значит, у Вселенной есть характерный размер структуры, который предсказывает теория.", [["Расстояние", "около 1 млрд св. лет"], ["Длина", "1,4 млрд св. лет"], ["Открыта", "в 2003 году"]], ""],
+  ["Квазар 3C 273", null, 290.0, 64.4, 2400000000, "#F2C05A", "bh", "Первый опознанный квазар (1963) и самый яркий на нашем небе: он светит в 4 триллиона раз ярче Солнца, хотя источник размером меньше Солнечной системы. Это сверхмассивная чёрная дыра, пожирающая вещество: газ в диске вокруг неё разогревается трением до миллионов градусов и светит ярче всей галактики. Если бы 3C 273 был на месте Проксимы Центавра, он светил бы как Солнце.", [["Расстояние", "2,4 млрд св. лет"], ["Ярче Солнца", "в 4 трлн раз"], ["Масса дыры", "886 млн Солнц"], ["Открыт", "1963 год"]], ""],
+  ["Скопление Пуля", "bullet", 266.0, -21.2, 3700000000, "#E2765A", "clu", "Два скопления галактик, прошедшие друг через друга. Горячий газ при этом столкнулся и затормозил, оставшись в середине, а вся масса — измеренная по искривлению света — улетела вперёд вместе с галактиками. Это лучшее прямое доказательство существования тёмной материи: она прошла сквозь столкновение, почти ни с чем не взаимодействуя. Ни одна теория «просто исправленной гравитации» такого не объясняет.", [["Расстояние", "3,7 млрд св. лет"], ["Значение", "прямое доказательство тёмной материи"], ["Скорость столкновения", "4 500 км/с"]], "Снимок: NASA / обсерватория «Чандра» / телескоп «Хаббл» — розовое: газ, синее: масса."],
+  ["TON 618", "quasar", 192.0, 82.0, 18200000000, "#FFB03A", "bh", "Одна из самых массивных известных чёрных дыр: около 40 миллиардов масс Солнца. Её горизонт событий примерно в 40 раз шире орбиты Нептуна — внутрь поместилась бы вся Солнечная система с облаком Оорта. Мы видим её как квазар, каким он был 18 миллиардов световых лет назад по нынешнему расстоянию; тогда Вселенной было около 2 миллиардов лет. Как такие громадины успели вырасти так быстро — открытый вопрос.", [["Расстояние", "18,2 млрд св. лет"], ["Масса", "около 40 млрд Солнц"], ["Ярче Солнца", "в 140 трлн раз"], ["Загадка", "как успел вырасти"]], "Рисунок: ESO — квазар глазами художника (CC BY 4.0)."],
+  ["Ультраглубокое поле «Хаббла»", "hudf", 130.0, -60.0, 12000000000, "#C0A0E0", "field", "Участок неба размером с булавочную головку, вытянутую на расстояние вытянутой руки, на который «Хаббл» смотрел 11 суток подряд. На снимке 10 000 галактик, самые далёкие видны такими, какими были через 500 миллионов лет после Большого взрыва. Главное в этом снимке: так выглядит <b>любой</b> пустой клочок неба, если смотреть достаточно долго.", [["Галактик на снимке", "около 10 000"], ["Выдержка", "11 суток"], ["Доля неба", "1/13 000 000"]], "Снимок: NASA / ESA, телескоп «Хаббл», 2004."],
+  ["JADES-GS-z14-0", null, 220.0, -55.0, 13500000000, "#E2765A", "far", "Самая далёкая подтверждённая галактика: «Джеймс Уэбб» видит её такой, какой она была через 290 миллионов лет после Большого взрыва. Она неожиданно большая и яркая — по расчётам, за такое короткое время столько звёзд собраться не должно было. Это одна из тех находок, которые заставляют пересматривать теорию, и одна из причин, зачем вообще строят новые телескопы.", [["Свет летел", "13,5 млрд лет"], ["Возраст Вселенной тогда", "290 млн лет"], ["Открыта", "2024 год"], ["Проблема", "слишком большая для своего возраста"]], ""]
+];
+
+
+/* ============ библиотека теории ============
+   st: measured — измерено, theory — общепринятая теория, hypo — гипотеза */
+var THEORY = [
+  { g: "Начало и устройство Вселенной", t: "Большой взрыв", st: "theory", img: "bigbang",
+    txt: "13,8 миллиарда лет назад вся Вселенная была горячей, плотной и очень маленькой, а потом начала расширяться и остывать. Важно понять, чего Большой взрыв <b>не</b> был: это не взрыв в каком-то месте посреди пустоты. Расширялось само пространство, сразу и везде.\n\nМы знаем об этом не на веру. Во-первых, все далёкие галактики удаляются, и чем дальше, тем быстрее — значит, раньше всё было ближе. Во-вторых, всё небо слабо светится теплом того раннего огня. В-третьих, количество водорода и гелия во Вселенной точно совпадает с расчётом для первых трёх минут. Три независимых способа проверки дали один ответ.\n\nЧто было «до» — вопрос без надёжного ответа: время тоже часть Вселенной, и спрашивать «до времени», возможно, так же бессмысленно, как «севернее Северного полюса».",
+    d: [["Возраст", "13,787 млрд лет"], ["Точность", "±0,02 млрд"], ["Проверок", "минимум 3 независимых"]],
+    src: "Схема: NASA / WMAP — история Вселенной от взрыва до сегодня." },
+  { g: "Начало и устройство Вселенной", t: "Инфляция", st: "theory", img: null,
+    txt: "В первую долю секунды — примерно за 10⁻³² секунды — Вселенная раздулась в невероятное число раз. Это называется инфляцией, и придумали её, чтобы объяснить три странности: почему далёкие противоположные края неба одинаково тёплые, хотя никогда не соприкасались; почему пространство такое плоское; и почему нет остатков экзотических частиц.\n\nИнфляция объясняет всё три одним механизмом и вдобавок предсказала мелкую рябь в реликтовом излучении — а потом эту рябь нашли, с точностью до формы спектра. Поэтому инфляцию считают правдоподобной.\n\nНо конкретный механизм — какое именно поле раздувало пространство — неизвестен, вариантов десятки. Это хороший пример теории, у которой сильные предсказания и слабая внутренняя часть.",
+    d: [["Когда", "10⁻³² секунды"], ["Статус", "принята, механизм неизвестен"], ["Предсказание сбылось", "рябь в реликте"]], src: "" },
+  { g: "Начало и устройство Вселенной", t: "Реликтовое излучение", st: "measured", img: "cmb",
+    txt: "Через 380 000 лет после Большого взрыва Вселенная остыла до 3 000 °C, электроны соединились с ядрами в первые атомы, и туман рассеялся: свет впервые смог летать свободно. Этот самый первый свет всё ещё летит — и мы его ловим со всех сторон неба.\n\nОт расширения он растянулся из яркого свечения в микроволны с температурой −270,4 °C. Нашли его случайно в 1965 году: двое инженеров боролись с непонятным шумом в антенне, чистили её от птичьего помёта — и выяснили, что шум идёт одинаково со всего неба. Это оказалось эхо рождения Вселенной, и за него дали Нобелевскую премию.\n\nПятна на карте — крошечные, всего 0,001 %, разницы в плотности раннего вещества. Из этих пятен потом выросли все галактики. Это буквально детская фотография Вселенной.",
+    d: [["Возраст света", "13,8 млрд лет"], ["Температура", "2,725 K = −270,4 °C"], ["Неоднородности", "0,001 %"], ["Нобель", "1978 и 2006"]],
+    src: "Карта: NASA / научная группа WMAP — температура реликтового света по всему небу." },
+  { g: "Начало и устройство Вселенной", t: "Расширение и красное смещение", st: "measured", img: null,
+    txt: "Пространство расширяется, и свет, летящий сквозь него, растягивается вместе с ним: волна становится длиннее, цвет сдвигается к красному. Чем дальше галактика, тем сильнее сдвиг — по нему и меряют расстояния до далёких объектов.\n\nВажная тонкость: галактики не летят сквозь пространство, разбегаясь от нас. Это пространство между ними становится больше. Поэтому далёкие галактики могут «удаляться» быстрее света, не нарушая никаких законов: запрет на сверхсвет — про движение внутри пространства, а не про растяжение самого пространства.\n\nИменно поэтому край наблюдаемой Вселенной находится в 46,5 млрд световых лет, хотя ей всего 13,8 млрд лет: пока свет летел, дорога под ним растянулась.",
+    d: [["Постоянная Хаббла", "около 70 км/с на мегапарсек"], ["Открыто", "1929 год"], ["Спор о точном значении", "не закрыт"]], src: "" },
+  { g: "Начало и устройство Вселенной", t: "Почему у Вселенной нет центра", st: "theory", img: null,
+    txt: "Представь тесто с изюмом в печке. Тесто поднимается, изюминки-галактики разъезжаются, и с точки зрения любой изюминки все остальные удаляются именно от неё. Ни одна изюминка не находится в центре — центра у теста нет.\n\nТочно так же наблюдатель в любой галактике видит вокруг разбегающиеся галактики и решает, что он в центре. Все они правы одинаково, потому что центра нет. Эта карта нарисована с Землёй в середине не потому, что мы центр, а потому что это единственная точка, из которой мы смотрели.\n\nЭто одно из самых трудных для интуиции утверждений в физике — и одно из самых надёжно проверенных: небо во всех направлениях выглядит одинаково с точностью до тысячных долей процента.",
+    d: [["Однородность неба", "до 0,001 %"], ["Принцип", "космологический"]], src: "" },
+
+  { g: "Тёмная сторона", t: "Тёмная материя", st: "measured", img: "darkmatter",
+    txt: "Галактики крутятся слишком быстро. По массе видимых звёзд их внешние части должны были давно разлететься, а они держатся — значит, есть невидимая масса, в пять раз больше видимой.\n\nЭто не одинокое подозрение, а пять независимых улик: скорости вращения галактик, скорости галактик в скоплениях, искривление света далёких объектов невидимой массой (гравитационное линзирование), форма ряби в реликтовом излучении и результат столкновения в скоплении Пуля, где масса и газ разъехались в разные стороны.\n\nЧто это за вещество — неизвестно. Оно не светится, не поглощает свет и почти не сталкивается ни с чем, включая само себя. Десятки экспериментов в подземных лабораториях ловят его частицы уже сорок лет и пока не поймали ни одной.",
+    d: [["Доля Вселенной", "27 %"], ["Больше обычного вещества", "в 5 раз"], ["Частица найдена", "нет"], ["Независимых доказательств", "5"]],
+    src: "Карта: обзор KiDS / ESO — распределение невидимой массы, восстановленное по искривлению света (CC BY 4.0)." },
+  { g: "Тёмная сторона", t: "Тёмная энергия", st: "measured", img: null,
+    txt: "В 1998 году две группы независимо измерили, как расширялась Вселенная в прошлом — по сверхновым, у которых известна настоящая яркость. Ожидали, что расширение замедляется под действием гравитации. Получилось, что оно <b>ускоряется</b>. Обе группы сначала решили, что у них ошибка.\n\nЗначит, что-то расталкивает пространство, и его в два с лишним раза больше, чем всей материи вместе. Это назвали тёмной энергией — название, которое честно означает «мы не знаем, что это».\n\nСамый простой вариант: у пустого пространства есть собственная постоянная плотность энергии. Но когда физики пытаются вычислить её из квантовой теории, ответ получается больше наблюдаемого в 10¹²⁰ раз. Это, вероятно, самое большое расхождение теории с опытом во всей физике — и одна из главных нерешённых задач.",
+    d: [["Доля Вселенной", "68 %"], ["Открыто", "1998 год"], ["Нобель", "2011"], ["Расхождение с теорией", "в 10¹²⁰ раз"]], src: "" },
+  { g: "Тёмная сторона", t: "Из чего сделано всё", st: "measured", img: null,
+    txt: "Полная опись содержимого Вселенной по данным обсерватории «Планк»: 68 % тёмной энергии, 27 % тёмной материи, 5 % обычного вещества. То есть всё, что мы умеем видеть любыми приборами — звёзды, галактики, газ, планеты, ты и я, — это одна двадцатая часть.\n\nИ даже в этих 5 % звёзды составляют лишь малую долю: большая часть обычного вещества — это разреженный горячий газ между галактиками.\n\nСто лет назад считалось, что Вселенная — это Млечный Путь и всё. Сегодня известно, что 95 % её содержимого нам непонятно. Наука за век не только выяснила много нового, но и научилась точно измерять размер собственного незнания — это не провал, это редкое достижение.",
+    d: [["Тёмная энергия", "68,3 %"], ["Тёмная материя", "26,8 %"], ["Обычное вещество", "4,9 %"], ["Из него звёзды", "менее 10 %"]], src: "" },
+
+  { g: "Чёрные дыры", t: "Горизонт событий", st: "theory", img: "m87",
+    txt: "Чтобы улететь с Земли, нужна скорость 11 км/с. Чем тяжелее и компактнее тело, тем больше нужная скорость. Если сжать массу достаточно сильно, требуемая скорость превысит скорость света — и тогда улететь не сможет уже ничто, включая свет. Граница этой области называется горизонтом событий.\n\nПерелетел границу — и обратной дороги нет: все возможные пути ведут внутрь. Не потому, что «слишком сильно тянет», а потому что там само пространство-время загнуто так, что «наружу» перестаёт быть направлением.\n\nСама дыра абсолютно черна. Всё, что видно на снимках, — раскалённый газ вокруг: тёмный круг в середине это тень горизонта, а светящееся кольцо — вещество, разогретое трением до миллионов градусов.",
+    d: [["Радиус для массы Солнца", "3 км"], ["Для Земли", "9 мм"], ["Первый снимок", "2019 год"], ["Предсказано", "1916 год"]],
+    src: "Снимок: коллаборация «Телескоп горизонта событий» — M87*, 2019 (CC BY 4.0)." },
+  { g: "Чёрные дыры", t: "Что внутри: сингулярность", st: "hypo", img: null,
+    txt: "По общей теории относительности всё вещество, попавшее внутрь, сходится в точку бесконечной плотности — сингулярность. Но «бесконечность» в физической формуле почти всегда означает не удивительное свойство природы, а то, что теория вышла за пределы своей применимости.\n\nВ сингулярности сталкиваются две лучшие теории физики: относительность описывает гравитацию и большие масштабы, квантовая механика — крошечные, а здесь нужно и то и другое сразу. Совместить их пока никто не смог.\n\nПоэтому честный ответ на вопрос «что внутри чёрной дыры» такой: <b>мы не знаем</b>. Есть гипотезы — от квантового «пушистого клубка» до отскока в новую область пространства, — но ни одну нельзя проверить, потому что оттуда не приходит никакой информации.",
+    d: [["Статус", "область неизвестного"], ["Проблема", "нужна квантовая гравитация"], ["Проверяемо", "нет"]], src: "" },
+  { g: "Чёрные дыры", t: "Испарение Хокинга", st: "theory", img: null,
+    txt: "В 1974 году Стивен Хокинг показал: чёрные дыры не совсем чёрные. У самого горизонта квантовые эффекты заставляют дыру очень слабо излучать — и постепенно терять массу. Чёрные дыры испаряются.\n\nЧем меньше дыра, тем горячее и быстрее она испаряется. Дыра массой Солнца проживёт 10⁶⁷ лет — невообразимо дольше нынешнего возраста Вселенной. А в самом конце жизни любая дыра исчезает вспышкой.\n\nОтсюда родился «парадокс информации»: квантовая механика запрещает информации исчезать, а испарившаяся дыра, похоже, уносит с собой информацию обо всём, что в неё упало. Спор об этом идёт пятьдесят лет и до конца не решён. Само излучение пока не наблюдали — оно слишком слабое.",
+    d: [["Предсказано", "1974 год"], ["Жизнь дыры массой Солнца", "10⁶⁷ лет"], ["Наблюдалось", "нет"], ["Парадокс информации", "не закрыт"]], src: "" },
+  { g: "Чёрные дыры", t: "Время рядом с дырой", st: "measured", img: null,
+    txt: "Чем сильнее гравитация, тем медленнее идёт время. Это не фантастика и не эффект восприятия: часы в подвале действительно отстают от часов на крыше, и это измерено в лаборатории на разнице в один метр высоты.\n\nСпутники GPS учитывают поправку каждый день: их часы в слабой гравитации спешат на 38 микросекунд в сутки, и без коррекции навигация уезжала бы на 10 км в день.\n\nУ горизонта чёрной дыры эффект становится предельным. Для наблюдателя со стороны падающий предмет замедляется, краснеет и как бы замирает на границе навсегда. Для самого падающего время идёт как обычно, и границу он проходит, ничего особенного не заметив. Оба описания верны — это разные системы отсчёта.",
+    d: [["GPS-поправка", "38 мкс в сутки"], ["Проверено", "многократно"], ["Предсказано", "1915 год"]], src: "" },
+  { g: "Чёрные дыры", t: "Спагеттификация", st: "theory", img: null,
+    txt: "Гравитация тем сильнее, чем ты ближе. Если падать в дыру ногами вперёд, ноги тянет заметно сильнее головы — и разница растёт. У небольшой чёрной дыры эта разница разорвёт человека раньше, чем он доберётся до горизонта, вытянув его в тонкую нить. Астрономы называют это спагеттификацией, и термин официальный.\n\nПарадоксально, но у сверхмассивной дыры вроде M87* горизонт настолько велик, что перепад на длине тела мал, и границу можно пересечь целым. Правда, дальше всё равно ничего хорошего.\n\nТакое растяжение наблюдали по-настоящему: в 2020 году телескопы увидели, как чёрная дыра разорвала звезду, размотав её в светящуюся спираль.",
+    d: [["Причина", "перепад гравитации"], ["У малых дыр", "разорвёт до горизонта"], ["У сверхмассивных", "можно влететь целым"], ["Наблюдалось на звезде", "2020 год"]], src: "" },
+  { g: "Чёрные дыры", t: "Аккреционный диск и джеты", st: "measured", img: "quasar",
+    txt: "Падающее в дыру вещество не летит прямо внутрь: оно закручивается и образует диск, который разогревается трением до миллионов градусов и светит ярче, чем все звёзды галактики вместе. Так работают квазары — это просто чёрные дыры за обедом.\n\nЧасть вещества не падает, а выстреливает вдоль оси вращения двумя струями — джетами — почти со скоростью света, на расстояния до миллиона световых лет. Как именно магнитные поля их формируют, до конца не понято, но сами джеты видны прекрасно.\n\nПолучается странная вещь: чёрные дыры — самые тёмные объекты Вселенной и одновременно источник самых ярких явлений в ней.",
+    d: [["Температура диска", "до миллионов °C"], ["Длина джетов", "до 1 млн св. лет"], ["Скорость джета", "до 99,9 % световой"]],
+    src: "Рисунок: ESO — квазар глазами художника (CC BY 4.0)." },
+  { g: "Чёрные дыры", t: "Откуда берутся чёрные дыры", st: "theory", img: null,
+    txt: "Обычные, звёздной массы, — из ядер больших звёзд: когда топливо кончается, давление изнутри пропадает и ядро тяжелее примерно двух с половиной солнечных масс сжимается без остановки. Таких в нашей Галактике, по оценкам, около 100 миллионов.\n\nСверхмассивные, миллионы и миллиарды солнечных масс, сидят в центрах почти всех крупных галактик. Как они успели вырасти в первый миллиард лет — открытый вопрос: обычным поеданием газа так быстро не получается.\n\nЕсть и гипотетические первичные чёрные дыры, родившиеся прямо из неоднородностей в первые мгновения. Их искали и не нашли, но полностью не исключили — часть тёмной материи в принципе могла бы быть ими.",
+    d: [["Звёздных в Галактике", "около 100 млн"], ["Минимальная масса", "около 2,5 Солнц"], ["Первичные", "гипотеза"]], src: "" },
+
+  { g: "Звёзды и вещество", t: "Как живут и умирают звёзды", st: "theory", img: null,
+    txt: "Звезда — это равновесие: гравитация сжимает, давление от ядерных реакций в центре распирает. Пока есть топливо, равновесие держится. Чем звезда массивнее, тем сильнее приходится распираться и тем быстрее она сгорает: звезда в 20 раз тяжелее Солнца живёт несколько миллионов лет вместо десяти миллиардов.\n\nКогда водород в ядре кончается, звезда раздувается в гиганта. Дальше судьба зависит от массы: до 8 солнечных — сбрасывает оболочку и оставляет белый карлик размером с Землю; больше — взрывается сверхновой, оставляя нейтронную звезду или чёрную дыру.\n\nСолнце пойдёт по первому пути: через 5 миллиардов лет раздуется, поглотит Меркурий и Венеру, потом сбросит оболочку и остынет в белый карлик.",
+    d: [["Солнце живёт", "около 10 млрд лет"], ["Звезда в 20 масс Солнца", "около 8 млн лет"], ["Порог сверхновой", "около 8 масс Солнца"]], src: "" },
+  { g: "Звёзды и вещество", t: "Мы сделаны из звёздной пыли", st: "measured", img: "casa",
+    txt: "После Большого взрыва существовали только водород, гелий и капля лития. Всё остальное — углерод в твоих клетках, кислород в воздухе, кальций в костях, железо в крови — сделано внутри звёзд.\n\nЗвёзды сплавляют лёгкие ядра в тяжёлые, а когда взрываются, разбрасывают их по галактике. Из обогащённого газа рождаются новые звёзды и планеты. Самые тяжёлые элементы — золото, платина — рождаются в столкновениях нейтронных звёзд; в 2017 году такое столкновение поймали и правда увидели, как в разлетающемся облаке образуется золото.\n\nЭто не метафора, а точная бухгалтерия: количество каждого элемента во Вселенной совпадает с расчётом того, сколько его наработали звёзды за 13 миллиардов лет.",
+    d: [["Элементов после взрыва", "3"], ["Сейчас известно", "118"], ["Золото рождается", "при слиянии нейтронных звёзд"], ["Проверено", "2017 год"]],
+    src: "Снимок: NASA / JPL-Caltech — Кассиопея A, остаток сверхновой, богатый кальцием и железом." },
+  { g: "Звёзды и вещество", t: "Нейтронные звёзды и пульсары", st: "measured", img: "vela",
+    txt: "Если ядро взорвавшейся звезды не стало чёрной дырой, оно превращается в нейтронную звезду: масса Солнца, сжатая в шар диаметром 20 километров. Чайная ложка её вещества весит примерно как гора — это самое плотное вещество, какое вообще существует.\n\nПри сжатии вращение ускоряется, как у фигуриста, прижавшего руки: некоторые нейтронные звёзды делают до 700 оборотов в секунду. Магнитное поле у них в триллион раз сильнее земного, и они выстреливают радиолуч, как маяк. Когда луч попадает по Земле, мы принимаем строго ритмичные щелчки — это пульсар.\n\nПервый пульсар в 1967 году обнаружила аспирантка Джоселин Белл, и сигнал был настолько ровным, что его в шутку записали как LGM-1 — «маленькие зелёные человечки». Оказалось, физика ещё интереснее.",
+    d: [["Диаметр", "около 20 км"], ["Плотность", "1 см³ = 1 млрд тонн"], ["Рекорд вращения", "716 об/с"], ["Первый пульсар", "1967 год"]],
+    src: "Снимок: NASA / обсерватория «Чандра» — пульсар в Парусах и его струя." },
+  { g: "Звёзды и вещество", t: "Магнитары", st: "measured", img: null,
+    txt: "Самый экстремальный тип нейтронных звёзд: магнитное поле в тысячу раз сильнее обычного, то есть в квадриллион раз сильнее земного. Это самые сильные магниты во Вселенной.\n\nЕсли бы магнитар оказался на расстоянии Луны, его поле размагнитило бы все банковские карты на Земле и разорвало бы атомы в твоём теле — химические связи в таком поле просто не держатся.\n\nИногда магнитары трясёт «звездотрясение», и они выдают вспышку. В 2004 году вспышка магнитара в 50 000 световых годах от нас на десятую долю секунды ионизировала верхние слои земной атмосферы — со расстояния, на котором обычная звезда была бы едва заметной точкой.",
+    d: [["Поле", "в 10¹⁵ раз сильнее земного"], ["Известно", "около 30"], ["Вспышка 2004 года", "задела атмосферу Земли"]], src: "" },
+  { g: "Звёзды и вещество", t: "Гравитационные волны", st: "measured", img: "gravwave",
+    txt: "Эйнштейн предсказал в 1916 году: массивные тела, двигаясь, создают рябь в самой ткани пространства-времени. Волна проходит — и расстояния на мгновение растягиваются и сжимаются.\n\nСто лет это считалось непроверяемым, потому что эффект чудовищно мал. 14 сентября 2015 года детекторы LIGO поймали волну от слияния двух чёрных дыр в 1,3 миллиарда световых лет от нас. Изменение длины четырёхкилометрового плеча прибора составило одну тысячную диаметра протона — и это измерили.\n\nТеперь у астрономии есть второй канал восприятия помимо света. Уже поймано больше двухсот слияний, включая столкновение нейтронных звёзд, которое увидели и в волнах, и в свете одновременно.",
+    d: [["Предсказано", "1916 год"], ["Первое обнаружение", "14 сентября 2015"], ["Точность", "1/1000 диаметра протона"], ["Нобель", "2017"]],
+    src: "График: LIGO / Caltech / MIT — сигнал GW150914 (CC BY 3.0)." },
+
+  { g: "Жизнь и другие миры", t: "Экзопланеты и зона обитаемости", st: "measured", img: "kepler186",
+    txt: "До 1995 года не было известно ни одной планеты у других звёзд. Сейчас их подтверждено больше 6 000, и стало ясно, что планеты — это норма, а не редкость: у большинства звёзд они есть.\n\nИщут в основном двумя способами: по крошечному падению яркости, когда планета проходит перед звездой, и по покачиванию звезды от притяжения планеты. Оба требуют измерять эффекты в доли процента — и оба работают.\n\nЗона обитаемости — расстояние, на котором на поверхности может держаться жидкая вода. Планет земного размера в такой зоне известны десятки. Но «может быть вода» — это ещё не «есть жизнь»: нужна атмосфера, магнитное поле, стабильная звезда и много чего ещё. Проверять атмосферы таких планет только начали, и занимается этим «Джеймс Уэбб».",
+    d: [["Подтверждено планет", "более 6 000"], ["Первая", "1995 год"], ["Земного размера в зоне", "десятки"], ["Признаки жизни найдены", "нет"]],
+    src: "Рисунок: NASA / Ames — Kepler-186f глазами художника, фотографий таких планет не существует." },
+  { g: "Жизнь и другие миры", t: "Где искать жизнь в Солнечной системе", st: "theory", img: "europa",
+    txt: "Самые перспективные места — не планеты, а спутники с подлёдными океанами. У Европы под коркой воды вдвое больше, чем во всех земных океанах; из Энцелада вода бьёт фонтанами прямо в космос, и в них нашли соль, органику и водород — то есть источник энергии для химии.\n\nЕщё кандидаты: Марс, где жизнь могла быть в прошлом и, может быть, сохранилась под грунтом; Титан с его метановыми реками, где возможна биохимия совсем не на воде; и Венера, где в облаках нашли спорный след фосфина.\n\nПока не найдено ничего — ни микроба, ни следа. Но искали по-настоящему всего в нескольких местах и совсем недолго, поэтому отсутствие находок сейчас почти ничего не доказывает.",
+    d: [["Главные кандидаты", "Европа и Энцелад"], ["Воды у Европы", "вдвое больше земной"], ["Найдено", "ничего"], ["Миссия к Европе", "прибудет в 2030"]],
+    src: "Снимок: NASA / JPL / DLR — Европа, зонд «Галилео»." },
+  { g: "Жизнь и другие миры", t: "Парадокс Ферми", st: "hypo", img: null,
+    txt: "В Галактике сотни миллиардов звёзд, у большинства есть планеты, Галактика существует 13 миллиардов лет, а цивилизация с не самой быстрой техникой могла бы расселиться по ней за несколько миллионов лет. Тогда где все? Этот вопрос Энрико Ферми задал за обедом в 1950 году.\n\nОбъяснений придумано много: жизнь возникает крайне редко; разум возникает ещё реже; цивилизации быстро себя уничтожают; они есть, но молчат; они есть, но мы не умеем их услышать; мы просто первые.\n\nВыбрать между вариантами нечем — у нас ровно один известный пример жизни, и статистику по одному примеру построить нельзя. Это не парадокс в логическом смысле, а честно поставленный вопрос без данных.",
+    d: [["Задан", "1950 год"], ["Прослушано звёзд", "тысячи"], ["Подтверждённых сигналов", "ни одного"], ["Объяснений", "десятки, выбрать нечем"]], src: "" },
+
+  { g: "Предел знания", t: "Почему нельзя увидеть дальше", st: "measured", img: null,
+    txt: "У наблюдаемой Вселенной есть край, но это край видимости, а не край мира. Свету нужно время на дорогу, а Вселенной всего 13,8 миллиарда лет — значит, от более далёких мест свет просто ещё не успел дойти.\n\nЗа этой границей продолжаются такие же галактики. Это не догадка: небо во все стороны одинаково с точностью до тысячных долей процента, никакой границы рядом не видно, а по измеренной кривизне пространства Вселенная как минимум в 250 раз шире видимой части.\n\nХуже того, из-за ускоряющегося расширения часть далёкого света не дойдёт до нас <b>никогда</b>. Со временем видимая область будет содержать всё меньше галактик: через сотню миллиардов лет наблюдатели в нашей галактике не увидят ни одной чужой и не смогут даже узнать, что Вселенная расширяется.",
+    d: [["Радиус видимого", "46,5 млрд св. лет"], ["Вселенная минимум", "в 250 раз шире"], ["Часть света", "не дойдёт никогда"]], src: "" },
+  { g: "Предел знания", t: "Судьба Вселенной", st: "theory", img: null,
+    txt: "Если тёмная энергия ведёт себя так же, как сейчас, Вселенная будет расширяться всё быстрее и остывать. Через 100 триллионов лет погаснут последние звёзды, потом испарятся чёрные дыры, и останется почти пустое очень холодное пространство. Этот сценарий называют Большим замерзанием, и он сегодня основной.\n\nЕсть и другие варианты. Если тёмная энергия со временем усилится — Большой разрыв: расширение разорвёт галактики, потом звёзды, потом атомы. Если ослабнет и гравитация победит — Большое сжатие, обратное Большому взрыву.\n\nВыбрать между ними можно только измерив, меняется ли тёмная энергия со временем. Этим сейчас и заняты крупные обзоры неба, и первые данные 2024–2025 годов намекают, что она, возможно, всё-таки не постоянна. Вопрос открыт.",
+    d: [["Основной сценарий", "Большое замерзание"], ["Последние звёзды", "через 10¹⁴ лет"], ["Зависит от", "поведения тёмной энергии"], ["Статус", "измеряется прямо сейчас"]], src: "" },
+  { g: "Предел знания", t: "Чего не хватает физике", st: "theory", img: null,
+    txt: "У нас есть две великолепные теории. Общая теория относительности описывает гравитацию, звёзды и Вселенную. Квантовая механика описывает частицы и работает так точно, что предсказывает магнитный момент электрона до десятого знака.\n\nПроблема в том, что они несовместимы. Там, где нужны обе одновременно — внутри чёрной дыры, в первое мгновение Большого взрыва, — вычисления дают бессмыслицу. Значит, обе они частные случаи какой-то более общей теории, которую ещё не нашли.\n\nКандидаты есть: теория струн, петлевая квантовая гравитация и другие. Ни одна пока не дала предсказания, которое можно проверить в эксперименте, — а без этого выбрать между ними нельзя. Так что самая фундаментальная задача физики уже сто лет остаётся открытой.",
+    d: [["Несовместимы", "ОТО и квантовая механика"], ["Кандидаты", "струны, петлевая гравитация"], ["Проверяемых предсказаний", "пока нет"]], src: "" },
+  { g: "Предел знания", t: "Мультивселенная", st: "hypo", img: null,
+    txt: "Если инфляция верна, она, возможно, не закончилась нигде, кроме отдельных «пузырей», и наша Вселенная — один такой пузырь среди множества. В соседних могут быть другие физические постоянные и даже другие законы.\n\nИдея логично следует из уважаемых теорий и красиво объясняет, почему постоянные в нашей Вселенной подходят для существования атомов и звёзд: в большинстве пузырей они не подходят, а мы, естественно, оказались в подходящем.\n\nНо наблюдений в пользу мультивселенной нет ни одного, и способа их получить пока тоже никто не предложил: с другими пузырями нельзя обменяться даже светом. Поэтому это гипотеза, а не знание, — и на карте она нарисована точками в самом углу. Отличать «красивую идею» от «проверенного факта» — самый полезный навык, который можно унести с этой карты.",
+    d: [["Статус", "гипотеза"], ["Наблюдений", "ни одного"], ["Проверяемо", "способа пока нет"]], src: "" }
+];
+
+
+/* ===================== константы и утилиты ===================== */
+var AU = 1.495978707e11, LY = 9.4607304726e15, PC = 3.0856776e16;
+var KPC = 1000 * PC, DEG = Math.PI / 180;
+var cv = document.getElementById("sky"), ctx = cv.getContext("2d");
+var VW = 0, VH = 0, DPR = 1, SMALL = false;
+var cam = { x: 0, y: 0, mpp: 3e10 };
+var MPP_MIN = 2e4, MPP_MAX = 5e28;
+
+function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function fmtNum(v, dg) {
+  if (v >= 1000) return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  if (v >= 100) return v.toFixed(0);
+  if (v >= 10) return v.toFixed(dg ? 1 : 0);
+  return v.toFixed(dg || 1);
+}
+function fmtDist(m) {
+  if (m < 1e4) return Math.round(m) + " м";
+  if (m < 1e9) return fmtNum(m / 1000) + " км";
+  if (m < 0.1 * LY) return fmtNum(m / AU, 2) + " а.е.";
+  if (m < 1e6 * LY) return fmtNum(m / LY, 2) + " св. лет";
+  if (m < 1e9 * LY) return fmtNum(m / (1e6 * LY), 2) + " млн св. лет";
+  return fmtNum(m / (1e9 * LY), 2) + " млрд св. лет";
+}
+function lightTime(m) {
+  var s = m / 299792458;
+  if (s < 90) return Math.round(s) + " с";
+  if (s < 5400) return Math.round(s / 60) + " мин";
+  if (s < 172800) return (s / 3600).toFixed(1) + " ч";
+  if (s < 3.15e7) return Math.round(s / 86400) + " суток";
+  var y = s / 3.156e7;
+  if (y < 1e4) return fmtNum(y, 1) + " лет";
+  if (y < 1e6) return fmtNum(y / 1000) + " тыс. лет";
+  if (y < 1e9) return fmtNum(y / 1e6) + " млн лет";
+  return fmtNum(y / 1e9, 1) + " млрд лет";
+}
+function niceScale(t) {
+  var p = Math.pow(10, Math.floor(Math.log10(t))), m = t / p;
+  return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * p;
+}
+
+/* ===================== положения планет ===================== */
+function jd() { return Date.now() / 86400000 + 2440587.5; }
+var T_CENT = (jd() - 2451545.0) / 36525.0;
+
+function kepler(p, T) {
+  var a = p.el[0] + p.rt[0] * T, e = p.el[1] + p.rt[1] * T;
+  var I = (p.el[2] + p.rt[2] * T) * DEG;
+  var L = (p.el[3] + p.rt[3] * T) * DEG;
+  var W = (p.el[4] + p.rt[4] * T) * DEG;
+  var N = (p.el[5] + p.rt[5] * T) * DEG;
+  var w = W - N, M = L - W;
+  M = ((M + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  var E = M;
+  for (var i = 0; i < 10; i++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  var xv = a * (Math.cos(E) - e), yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  var cw = Math.cos(w), sw = Math.sin(w), cN = Math.cos(N), sN = Math.sin(N), cI = Math.cos(I);
+  return {
+    x: ((cw * cN - sw * sN * cI) * xv + (-sw * cN - cw * sN * cI) * yv) * AU,
+    y: ((cw * sN + sw * cN * cI) * xv + (-sw * sN + cw * cN * cI) * yv) * AU,
+    a: a, e: e, w: w, N: N, I: I
+  };
+}
+PL.forEach(function (p) { var s = kepler(p, T_CENT); p.pos = s; p.x = s.x; p.y = s.y; });
+document.getElementById("dateTxt").textContent =
+  new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+
+var byKey = {};
+PL.forEach(function (p) { if (p.k) byKey[p.k] = p; });
+MOONS.forEach(function (m, i) {
+  var host = byKey[m.host];
+  m.hostObj = host;
+  var ph = (i * 2.39996) % 6.2832;
+  m.x = host.x + Math.cos(ph) * m.a;
+  m.y = host.y + Math.sin(ph) * m.a * 0.97;
+});
+
+/* ===================== дальний космос ===================== */
+function gal(l, b, d) {
+  var cb = Math.cos(b * DEG);
+  return { x: d * cb * Math.cos(l * DEG), y: d * cb * Math.sin(l * DEG) };
+}
+var GC = { x: 26670 * LY, y: 0 }, DISC_R = 15 * KPC;
+var FAR = [];
+STARS.forEach(function (s) {
+  var p = gal(s[2], s[3], s[4] * LY);
+  var R = s[9] === "туманность" ? (s[4] < 3000 ? 1.2e16 : 3e16) : (s[9] === "скопление" ? 1.5e17 : 0);
+  FAR.push({ n: s[0], k: s[1], x: p.x, y: p.y, col: s[5], txt: s[6], d: s[7], src: s[8],
+    kind: s[9], dist: s[4] * LY, R: R, big: R > 0 });
+});
+GALS.forEach(function (g) {
+  var p = gal(g[2], g[3], g[4] * LY);
+  var kindName = { bh: "чёрная дыра", gal: "галактика", neb: "туманность",
+    clu: "скопление галактик", wall: "сверхструктура", void: "пустота",
+    field: "снимок неба", far: "рекорд дальности" }[g[6]];
+  var R = { bh: 3e13, gal: 4e20, neb: 3e18, clu: 7e22, wall: 6e24, void: 1.5e24, field: 3e24, far: 1e21 }[g[6]];
+  if (g[0] === "Галактика Андромеды") R = 1.04e21;
+  if (g[0] === "Большое Магелланово Облако") R = 1.4e20;
+  if (g[0] === "Малое Магелланово Облако") R = 7e19;
+  if (g[0] === "Туманность Тарантул") R = 3.1e18;
+  FAR.push({ n: g[0], k: g[1], x: p.x, y: p.y, col: g[5], txt: g[7], d: g[8], src: g[9],
+    kind: kindName, dist: g[4] * LY, R: R, big: g[6] !== "bh" });
+});
+
+var SHELLS = [
+  { n: "Реликтовое излучение", k: "cmb", r: 46.5e9 * LY, style: "edge", col: "#E8B24C",
+    txt: "Край наблюдаемого. Не стена, а самый ранний свет: он вышел в путь через 380 000 лет после Большого взрыва, когда Вселенная впервые стала прозрачной. Дальше в прошлое смотреть не в чем — там был непрозрачный туман. Нашли этот свет случайно в 1965 году, борясь с шумом в антенне.",
+    d: [["Радиус", "46,5 млрд св. лет"], ["Возраст света", "13,8 млрд лет"], ["Температура", "−270,4 °C"], ["Однородность", "до 0,001 %"]],
+    src: "Карта: NASA / WMAP — реликтовое излучение по всему небу.", st: "measured" },
+  { n: "Вселенная за горизонтом", k: null, r: 250 * 46.5e9 * LY, style: "calc", col: "#9AA6EE",
+    txt: "Там продолжаются такие же галактики — их свет ещё в пути, и часть его не дойдёт никогда. Это не догадка: по измеренной кривизне пространства Вселенная как минимум в 250 раз шире видимой части, а небо во все стороны одинаково до тысячных долей процента.",
+    d: [["Радиус, минимум", "в 250 раз больше видимого"], ["Что там", "то же, что здесь"], ["Свет оттуда", "не дошёл"]], src: "", st: "measured" },
+  { n: "Вся Вселенная целиком", k: null, r: 8e29, style: "guess", col: "#E2765A",
+    txt: "Насколько велика Вселенная вся — неизвестно. Пространство измерено как почти идеально плоское, а плоскому пространству ничто не мешает быть бесконечным. Это кольцо нарисовано условно: у него нет измеренного радиуса, и стоит оно здесь, чтобы показать, где кончается знание.",
+    d: [["Размер", "неизвестен"], ["Возможно", "бесконечна"], ["Как проверить", "способа нет"]], src: "", st: "hypo" },
+  { n: "Другие пузыри", k: null, r: 4e30, style: "guess", col: "#E2765A",
+    txt: "Гипотеза вечной инфляции: раздувание не закончилось нигде, кроме отдельных «пузырей», и наша Вселенная — один из них. Наблюдений в пользу этого нет ни одного, поэтому точки, а не линия.",
+    d: [["Статус", "гипотеза"], ["Наблюдений", "ни одного"]], src: "", st: "hypo" }
+];
+
+var ARMS = [
+  { n: "рукав Щита — Кентавра", r0: 5.0, t0: 25, pitch: 19.8, t1: -20, t2: 175, w: 0.62 },
+  { n: "рукав Стрельца — Киля", r0: 6.6, t0: 24, pitch: 13.1, t1: 0, t2: 200, w: 0.5 },
+  { n: "рукав Персея", r0: 9.9, t0: 40, pitch: 9.4, t1: 10, t2: 200, w: 0.55 },
+  { n: "рукав Наугольника", r0: 4.5, t0: 18, pitch: 17.1, t1: -10, t2: 150, w: 0.45 },
+  { n: "Внешний рукав", r0: 13.0, t0: 18, pitch: 11.4, t1: 20, t2: 220, w: 0.5 },
+  { n: "Местный рукав", r0: 8.4, t0: 8.9, pitch: 11.4, t1: -10, t2: 60, w: 0.32, local: true }
+];
+
+var WEB = (function () {
+  var nodes = [], n = 220, i, j;
+  for (i = 0; i < n; i++) {
+    var a = rnd(i * 3 + 11) * 6.2832;
+    var rr = (0.06 + Math.pow(rnd(i * 7 + 23), .62) * 0.94) * 1.6e25;
+    nodes.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, w: .3 + rnd(i * 13 + 5) * 1.1 });
+  }
+  var links = [];
+  for (i = 0; i < n; i++) for (j = i + 1; j < n; j++)
+    if (Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y) < 1.9e24) links.push([i, j]);
+  return { nodes: nodes, links: links };
+})();
+
+/* ===================== изображения ===================== */
+var loaded = {}, maskCache = {};
+Object.keys(IMG).forEach(function (k) {
+  var im = new Image();
+  im.onload = function () { loaded[k] = im; requestRender(); };
+  im.src = IMG[k];
+});
+function softImg(img, size) {
+  var key = (img.src.length + img.src.slice(-18)) + "_" + size;
+  if (maskCache[key]) return maskCache[key];
+  var c = document.createElement("canvas");
+  c.width = c.height = size;
+  var g = c.getContext("2d");
+  var iw = img.naturalWidth, ih = img.naturalHeight, s = Math.max(size / iw, size / ih);
+  g.drawImage(img, (size - iw * s) / 2, (size - ih * s) / 2, iw * s, ih * s);
+  g.globalCompositeOperation = "destination-in";
+  var rg = g.createRadialGradient(size / 2, size / 2, size * .12, size / 2, size / 2, size * .5);
+  rg.addColorStop(0, "rgba(0,0,0,1)");
+  rg.addColorStop(.62, "rgba(0,0,0,.85)");
+  rg.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = rg; g.fillRect(0, 0, size, size);
+  if (Object.keys(maskCache).length > 50) maskCache = {};
+  maskCache[key] = c;
+  return c;
+}
+
+/* ===================== экранные преобразования ===================== */
+function sx(x) { return VW / 2 + (x - cam.x) / cam.mpp; }
+function sy(y) { return VH / 2 + (y - cam.y) / cam.mpp; }
+function px(r) { return r / cam.mpp; }
+function wx(v) { return cam.x + (v - VW / 2) * cam.mpp; }
+function wy(v) { return cam.y + (v - VH / 2) * cam.mpp; }
+function fitMpp(R, k) { return Math.max(MPP_MIN, R * (k || 3) / Math.max(240, Math.min(VW, VH) - 60)); }
+
+/* ===================== подписи ===================== */
+var slots = [], picks = [];
+function label(x, y, text, col, size, force) {
+  size = size || 12;
+  if (SMALL) size = Math.max(10.5, size - 1);
+  ctx.font = size + "px ui-sans-serif, 'Segoe UI', Arial, sans-serif";
+  var w = ctx.measureText(text).width, h = size + 3;
+  var lx = x + 8, ly = y - 6;
+  if (lx + w > VW - 4) lx = x - w - 8;
+  if (!force) {
+    for (var i = 0; i < slots.length; i++) {
+      var s = slots[i];
+      if (lx < s.x + s.w + 4 && lx + w + 4 > s.x && ly - h < s.y + s.h + 3 && ly + 3 > s.y) return false;
+    }
+  }
+  slots.push({ x: lx, y: ly - h, w: w, h: h });
+  ctx.fillStyle = "rgba(5,7,14,.66)";
+  ctx.fillRect(lx - 3, ly - h + 1, w + 6, h + 1);
+  ctx.fillStyle = col;
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  ctx.fillText(text, lx, ly);
+  return true;
+}
+
+/* ===================== отрисовка ===================== */
+var BG = [];
+for (var bi = 0; bi < 760; bi++)
+  BG.push({ x: rnd(bi), y: rnd(bi + 1000), r: .4 + rnd(bi + 2000) * 1.1, a: .16 + rnd(bi + 3000) * .5 });
+
+function draw() {
+  slots = []; picks = [];
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#05070E";
+  ctx.fillRect(0, 0, VW, VH);
+  for (var b = 0; b < BG.length; b++) {
+    var s = BG[b];
+    ctx.globalAlpha = s.a * .8;
+    ctx.fillStyle = "#DCE4F5";
+    ctx.beginPath(); ctx.arc(s.x * VW, s.y * VH, s.r, 0, 6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  var m = cam.mpp;
+  if (m > 3e14) drawGalaxy(m);
+  if (m > 1e11 && m < 1e17) drawOort();
+  if (m < 2e14) drawSystem(m);
+  if (m > 8e21 && m < 6e24) drawWeb();
+  if (m > 5e9) drawShells();
+  // «мы здесь» занимает место под подпись раньше остальных, чтобы метки не наезжали
+  drawHome(m);
+  if (m > 3e12) drawFar(m);
+  updateHud();
+}
+
+function drawHome(m) {
+  var e = byKey.earth;
+  if (m <= 5e8) return;
+  var ex = m > 3e14 ? sx(0) : sx(e.x), ey = m > 3e14 ? sy(0) : sy(e.y);
+  if (ex < -40 || ex > VW + 40 || ey < -40 || ey > VH + 40) return;
+  ctx.strokeStyle = "#7FD8FF"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(ex, ey, 7, 0, 6.2832); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ex, ey - 11); ctx.lineTo(ex, ey - 8); ctx.stroke();
+  if (m < 5e20) label(ex + 2, ey - 2, m > 3e14 ? "мы здесь" : "Земля — мы здесь", "#7FD8FF", 11.5, true);
+  picks.push({ x: ex, y: ey, r: 12, obj: objPlanet(e) });
+}
+
+function drawSystem(m) {
+  PL.forEach(function (p) {
+    var s = p.pos, aM = s.a * AU;
+    if (px(aM) < 12 || px(aM) > 9e5) return;
+    ctx.save(); ctx.translate(sx(0), sy(0));
+    ctx.beginPath();
+    var N = p.comet ? 260 : 170;
+    for (var i = 0; i <= N; i++) {
+      var E = i / N * 6.2832;
+      var xv = aM * (Math.cos(E) - s.e), yv = aM * Math.sqrt(1 - s.e * s.e) * Math.sin(E);
+      var cw = Math.cos(s.w), sw = Math.sin(s.w), cN = Math.cos(s.N), sN = Math.sin(s.N), cI = Math.cos(s.I);
+      var X = ((cw * cN - sw * sN * cI) * xv + (-sw * cN - cw * sN * cI) * yv) / m;
+      var Y = ((cw * sN + sw * cN * cI) * xv + (-sw * sN + cw * cN * cI) * yv) / m;
+      if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+    }
+    ctx.closePath();
+    var on = sel && sel.key === p.k;
+    ctx.strokeStyle = on ? "rgba(232,178,76,.85)" : (p.comet ? "rgba(143,216,232,.28)" :
+      p.dwarf ? "rgba(150,170,220,.16)" : "rgba(150,170,220,.24)");
+    ctx.lineWidth = on ? 1.6 : 1;
+    if (p.dwarf || p.comet) ctx.setLineDash([5, 5]);
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  });
+
+  belt(2.1 * AU, 3.3 * AU, "rgba(190,180,160,.5)", 1500, 3, "Пояс астероидов");
+  belt(30 * AU, 50 * AU, "rgba(150,190,220,.45)", 1900, 5, "Пояс Койпера");
+
+  var r = Math.max(px(SUN.R), 1.5), cx0 = sx(0), cy0 = sy(0);
+  var gl = ctx.createRadialGradient(cx0, cy0, r, cx0, cy0, r * 6 + 16);
+  gl.addColorStop(0, "rgba(255,200,90,.32)");
+  gl.addColorStop(1, "rgba(255,200,90,0)");
+  ctx.fillStyle = gl;
+  ctx.beginPath(); ctx.arc(cx0, cy0, r * 6 + 16, 0, 6.2832); ctx.fill();
+  if (r > 2 && loaded.sun) {
+    ctx.save(); ctx.beginPath(); ctx.arc(cx0, cy0, r, 0, 6.2832); ctx.clip();
+    var im = loaded.sun, s2 = (2 * r) / Math.min(im.naturalWidth, im.naturalHeight);
+    ctx.drawImage(im, cx0 - im.naturalWidth * s2 / 2, cy0 - im.naturalHeight * s2 / 2, im.naturalWidth * s2, im.naturalHeight * s2);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = "#FFD066";
+    ctx.beginPath(); ctx.arc(cx0, cy0, r, 0, 6.2832); ctx.fill();
+  }
+  label(cx0 + r * .8, cy0 - r * .8, "Солнце", "#FFD066", 13, m > 2e6);
+  picks.push({ x: cx0, y: cy0, r: Math.max(r, 11), obj: objSun() });
+
+  PL.forEach(function (p) { body(p, false); });
+  MOONS.forEach(function (mo) {
+    if (px(mo.a) < 9) return;
+    ctx.strokeStyle = "rgba(150,170,220,.2)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(sx(mo.hostObj.x), sy(mo.hostObj.y), px(mo.a), 0, 6.2832); ctx.stroke();
+    body(mo, true);
+  });
+
+  if (m > 2e8 && m < 6e12) PROBES.forEach(function (pr) { probe(pr); });
+  if (m < 4e7) NEAR_EARTH.forEach(function (o) { nearEarth(o); });
+}
+
+function body(o, isMoon) {
+  var X = sx(o.x), Y = sy(o.y);
+  if (X < -60 || X > VW + 60 || Y < -60 || Y > VH + 60) return;
+  var r = px(o.R), img = o.k && loaded[o.k];
+  if (o.ring && r > 2) {
+    ctx.save(); ctx.translate(X, Y); ctx.scale(1, .34);
+    ctx.beginPath(); ctx.arc(0, 0, px((o.ring[0] + o.ring[1]) / 2), 0, 6.2832);
+    ctx.strokeStyle = "rgba(226,210,170,.55)";
+    ctx.lineWidth = Math.max(px(o.ring[1] - o.ring[0]), 1);
+    ctx.stroke(); ctx.restore();
+  }
+  if (o.comet && r < 3) {
+    var a = Math.atan2(o.y, o.x);
+    ctx.strokeStyle = "rgba(143,216,232,.5)"; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(X, Y);
+    ctx.lineTo(X + Math.cos(a) * 14, Y + Math.sin(a) * 14); ctx.stroke();
+  }
+  if (r >= 2.2 && img) {
+    ctx.save(); ctx.beginPath(); ctx.arc(X, Y, r, 0, 6.2832); ctx.clip();
+    var s2 = (2 * r) / Math.min(img.naturalWidth, img.naturalHeight);
+    ctx.drawImage(img, X - img.naturalWidth * s2 / 2, Y - img.naturalHeight * s2 / 2, img.naturalWidth * s2, img.naturalHeight * s2);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(255,255,255,.13)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(X, Y, r, 0, 6.2832); ctx.stroke();
+  } else {
+    ctx.fillStyle = o.col;
+    ctx.beginPath(); ctx.arc(X, Y, Math.max(r, isMoon ? 1.7 : 2.4), 0, 6.2832); ctx.fill();
+  }
+  var show = isMoon ? px(o.a) > 26 : true;
+  if (show) label(X + Math.max(r, 3), Y - Math.max(r, 3) * .3, o.n,
+    (sel && sel.key === (o.k || o.n)) ? "#E8B24C" : "rgba(233,230,220,.92)", isMoon ? 11.5 : 12.5);
+  picks.push({ x: X, y: Y, r: Math.max(r, 10), obj: isMoon ? objMoon(o) : objPlanet(o) });
+}
+
+function probe(pr) {
+  var a = pr.ang * DEG, d = pr.au * AU;
+  var X = sx(Math.cos(a) * d), Y = sy(Math.sin(a) * d);
+  if (X < -50 || X > VW + 50 || Y < -50 || Y > VH + 50) return;
+  ctx.strokeStyle = "#E8B24C"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X - 4, Y); ctx.lineTo(X + 4, Y);
+  ctx.moveTo(X, Y - 4); ctx.lineTo(X, Y + 4); ctx.stroke();
+  label(X, Y, pr.n, "#E8B24C", 11.5);
+  picks.push({ x: X, y: Y, r: 10, obj: objProbe(pr) });
+}
+
+function nearEarth(o) {
+  var e = byKey.earth, a = o.ang * DEG;
+  var X = sx(e.x + Math.cos(a) * o.d), Y = sy(e.y + Math.sin(a) * o.d);
+  if (X < -40 || X > VW + 40 || Y < -40 || Y > VH + 40) return;
+  ctx.strokeStyle = "#5FC8BE"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.rect(X - 3, Y - 3, 6, 6); ctx.stroke();
+  label(X, Y, o.n, "#5FC8BE", 11.5);
+  picks.push({ x: X, y: Y, r: 10, obj: {
+    key: o.n, kind: "космический телескоп", name: o.n, lat: o.lat, img: o.k,
+    txt: o.txt, data: o.d.concat([["От Земли", fmtDist(o.d)]]), src: o.src,
+    x: e.x + Math.cos(a) * o.d, y: e.y + Math.sin(a) * o.d, focus: fitMpp(o.d, 2.4), st: "measured" } });
+}
+
+function belt(r1, r2, col, n, seed, name) {
+  if (px(r2) < 30) return;
+  ctx.fillStyle = col;
+  for (var i = 0; i < n; i++) {
+    var t = rnd(i * seed + 7) * 6.2832, rr = r1 + (r2 - r1) * rnd(i * seed + 91);
+    var X = sx(Math.cos(t) * rr), Y = sy(Math.sin(t) * rr * .995);
+    if (X < 0 || X > VW || Y < 0 || Y > VH) continue;
+    ctx.globalAlpha = .25 + rnd(i * seed + 13) * .45;
+    ctx.fillRect(X, Y, 1.1, 1.1);
+  }
+  ctx.globalAlpha = 1;
+  var ang = (name === "Пояс астероидов" ? 118 : 62) * DEG, rm = (r1 + r2) / 2;
+  var lx = sx(Math.cos(ang) * rm), ly = sy(Math.sin(ang) * rm);
+  if (lx > 0 && lx < VW && ly > 0 && ly < VH) {
+    label(lx, ly, name, "rgba(200,205,225,.72)", 11.5);
+    picks.push({ x: lx + 18, y: ly - 6, r: 14, obj: objBelt(name) });
+  }
+}
+
+function drawOort() {
+  var r1 = px(2000 * AU), r2 = px(100000 * AU);
+  if (r2 < 20) return;
+  var X = sx(0), Y = sy(0);
+  var g = ctx.createRadialGradient(X, Y, r1, X, Y, r2);
+  g.addColorStop(0, "rgba(150,190,230,.10)");
+  g.addColorStop(.5, "rgba(150,190,230,.055)");
+  g.addColorStop(1, "rgba(150,190,230,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(X, Y, r2, 0, 6.2832); ctx.fill();
+  ctx.setLineDash([4, 6]); ctx.strokeStyle = "rgba(150,190,230,.3)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(X, Y, r2, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+  var lx = X + r2 * .7, ly = Y - r2 * .7;
+  if (lx > 0 && lx < VW && ly > 0 && ly < VH) {
+    label(lx, ly, SMALL ? "облако Оорта" : "облако Оорта — граница Солнечной системы", "rgba(170,200,235,.78)", 11.5);
+    picks.push({ x: lx + 25, y: ly - 6, r: 16, obj: objOort() });
+  }
+}
+
+function drawGalaxy(m) {
+  var gx = sx(GC.x), gy = sy(GC.y), Rd = px(DISC_R);
+  var fits = Rd < Math.max(VW, VH) * 9;
+  if (Rd > 14 && fits) {
+    var g = ctx.createRadialGradient(gx, gy, 0, gx, gy, Rd);
+    g.addColorStop(0, "rgba(255,220,150,.2)");
+    g.addColorStop(.13, "rgba(200,200,255,.1)");
+    g.addColorStop(.75, "rgba(160,180,255,.055)");
+    g.addColorStop(1, "rgba(160,180,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(gx, gy, Rd, 0, 6.2832); ctx.fill();
+
+    ARMS.forEach(function (arm) {
+      ctx.beginPath();
+      var first = true;
+      for (var t = arm.t1; t <= arm.t2; t += 2) {
+        var th = t * DEG;
+        var rr = arm.r0 * KPC * Math.exp(Math.tan(arm.pitch * DEG) * (th - arm.t0 * DEG));
+        if (rr > DISC_R * 1.15) break;
+        var X = sx(GC.x + rr * Math.cos(th + Math.PI)), Y = sy(GC.y + rr * Math.sin(th + Math.PI));
+        if (first) { ctx.moveTo(X, Y); first = false; } else ctx.lineTo(X, Y);
+      }
+      ctx.strokeStyle = arm.local ? "rgba(190,215,255,.3)" : "rgba(190,205,255,.22)";
+      ctx.lineWidth = Math.max(px(arm.w * KPC), 1.5);
+      ctx.lineCap = "round"; ctx.stroke();
+    });
+
+    if (Rd > 90 && m < 6e18 && !SMALL) ARMS.forEach(function (arm) {
+      var t = (arm.t1 + arm.t2) / 2 * DEG;
+      var rr = arm.r0 * KPC * Math.exp(Math.tan(arm.pitch * DEG) * (t - arm.t0 * DEG));
+      if (rr > DISC_R) return;
+      var X = sx(GC.x + rr * Math.cos(t + Math.PI)), Y = sy(GC.y + rr * Math.sin(t + Math.PI));
+      if (X > 0 && X < VW && Y > 0 && Y < VH) label(X, Y, arm.n, "rgba(190,210,255,.6)", 11);
+    });
+
+    var br = Math.max(px(2 * KPC), 3);
+    var bg = ctx.createRadialGradient(gx, gy, 0, gx, gy, br);
+    bg.addColorStop(0, "rgba(255,220,150,.55)");
+    bg.addColorStop(1, "rgba(255,200,120,0)");
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(gx, gy, br, 0, 6.2832); ctx.fill();
+    if (m > 2e17 && m < 3e20) label(gx - 70, gy - Rd * .72, "Млечный Путь", "rgba(220,225,245,.85)", 13);
+    ctx.setLineDash([3, 6]); ctx.strokeStyle = "rgba(160,180,255,.18)";
+    ctx.beginPath(); ctx.arc(gx, gy, Rd, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+    picks.push({ x: gx, y: gy, r: Math.max(px(1 * KPC), 10), obj: objMW() });
+  } else if (Rd <= 14 && m < 5e25) {
+    ctx.fillStyle = "rgba(220,225,245,.8)";
+    ctx.beginPath(); ctx.arc(sx(0), sy(0), 2.5, 0, 6.2832); ctx.fill();
+    label(sx(0), sy(0), "Млечный Путь", "rgba(220,225,245,.85)", 11.5);
+    picks.push({ x: sx(0), y: sy(0), r: 9, obj: objMW() });
+  }
+}
+
+function drawFar(m) {
+  FAR.forEach(function (o) {
+    var X = sx(o.x), Y = sy(o.y);
+    if (X < -80 || X > VW + 80 || Y < -60 || Y > VH + 60) return;
+    var scr = o.dist / m;
+    if (scr < 26 || scr > Math.max(VW, VH) * 6) return;
+    var img = o.k && loaded[o.k], r = o.R ? px(o.R) : 0;
+    if (o.big && r > 4 && img) {
+      var size = Math.min(r * 2.2, 560);
+      ctx.globalAlpha = .95;
+      ctx.drawImage(softImg(img, Math.max(24, Math.round(size))), X - size / 2, Y - size / 2, size, size);
+      ctx.globalAlpha = 1;
+    } else if (o.big && r > 3) {
+      var g = ctx.createRadialGradient(X, Y, 0, X, Y, Math.max(r, 4));
+      g.addColorStop(0, o.col); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = .55; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(X, Y, Math.max(r, 4), 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = o.col;
+      ctx.beginPath(); ctx.arc(X, Y, o.kind === "чёрная дыра" ? 3 : 2.3, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = .3;
+      ctx.beginPath(); ctx.arc(X, Y, 5.5, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = 1;
+      if (o.kind === "чёрная дыра") {
+        ctx.strokeStyle = o.col; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(X, Y, 6.5, 0, 6.2832); ctx.stroke();
+      }
+    }
+    label(X, Y, o.n, (sel && sel.key === o.n) ? "#E8B24C" : "rgba(233,230,220,.9)", 11.5);
+    picks.push({ x: X, y: Y, r: Math.max(r, 10), obj: objFar(o) });
+  });
+}
+
+function drawWeb() {
+  ctx.lineCap = "round";
+  for (var i = 0; i < WEB.links.length; i++) {
+    var a = WEB.nodes[WEB.links[i][0]], b = WEB.nodes[WEB.links[i][1]];
+    var x1 = sx(a.x), y1 = sy(a.y), x2 = sx(b.x), y2 = sy(b.y);
+    if ((x1 < 0 && x2 < 0) || (x1 > VW && x2 > VW) || (y1 < 0 && y2 < 0) || (y1 > VH && y2 > VH)) continue;
+    ctx.strokeStyle = "rgba(150,170,235,.1)";
+    ctx.lineWidth = Math.min(2.2, Math.max(.6, px(2.5e23)));
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+  for (var k = 0; k < WEB.nodes.length; k++) {
+    var nd = WEB.nodes[k], X = sx(nd.x), Y = sy(nd.y);
+    if (X < -20 || X > VW + 20 || Y < -20 || Y > VH + 20) continue;
+    var rr = Math.max(1.1, px(nd.w * 5e23)) * 3;
+    var g = ctx.createRadialGradient(X, Y, 0, X, Y, rr);
+    g.addColorStop(0, "rgba(190,205,255,.3)"); g.addColorStop(1, "rgba(190,205,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(X, Y, rr, 0, 6.2832); ctx.fill();
+  }
+  if (!SMALL) {
+    ctx.font = "11px ui-sans-serif, 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "rgba(170,180,210,.5)"; ctx.textAlign = "right";
+    ctx.fillText("нити и пустоты — схема крупномасштабной структуры, а не каталог галактик", VW - 14, VH - 12);
+    ctx.textAlign = "left";
+  }
+}
+
+function drawShells() {
+  SHELLS.forEach(function (s) {
+    var r = px(s.r), X = sx(0), Y = sy(0);
+    if (s.style === "edge" && r < 30) {
+      var gd = ctx.createRadialGradient(X, Y, 0, X, Y, 9);
+      gd.addColorStop(0, "rgba(232,178,76,.95)"); gd.addColorStop(1, "rgba(232,178,76,0)");
+      ctx.fillStyle = gd;
+      ctx.beginPath(); ctx.arc(X, Y, 9, 0, 6.2832); ctx.fill();
+      label(X, Y, "вся наблюдаемая Вселенная — здесь", "#E8B24C", 11.5, true);
+      picks.push({ x: X, y: Y, r: 11, obj: objShell(s) });
+      return;
+    }
+    if (r < 30 || r > Math.max(VW, VH) * 30) return;
+    if (s.style === "edge") {
+      var g = ctx.createRadialGradient(X, Y, r * .92, X, Y, r * 1.04);
+      g.addColorStop(0, "rgba(232,178,76,0)");
+      g.addColorStop(.6, "rgba(232,178,76,.22)");
+      g.addColorStop(1, "rgba(232,178,76,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(X, Y, r * 1.04, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = "rgba(232,178,76,.85)"; ctx.lineWidth = 2;
+    } else if (s.style === "calc") {
+      ctx.strokeStyle = "rgba(154,166,238,.65)"; ctx.lineWidth = 1.4; ctx.setLineDash([9, 6]);
+    } else {
+      ctx.strokeStyle = "rgba(226,118,90,.6)"; ctx.lineWidth = 1.4; ctx.setLineDash([2, 7]);
+    }
+    ctx.beginPath(); ctx.arc(X, Y, r, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+    var ang = (s.style === "edge" ? -62 : s.style === "calc" ? -35 : (s.n === "Другие пузыри" ? 200 : 150)) * DEG;
+    var lx = X + Math.cos(ang) * r, ly = Y + Math.sin(ang) * r;
+    if (lx > -100 && lx < VW + 100 && ly > -40 && ly < VH + 40) {
+      label(lx, ly, s.n, s.col, 12, s.style === "edge");
+      picks.push({ x: lx + 25, y: ly - 6, r: 18, obj: objShell(s) });
+    }
+  });
+}
+
+/* ===================== объекты карточек ===================== */
+function objSun() {
+  return { key: "sun", kind: "звезда", name: SUN.n, lat: SUN.lat, img: "sun", txt: SUN.txt,
+    data: SUN.d.concat([["Свет до Земли", "8 мин 20 с"]]), src: SUN.src, x: 0, y: 0,
+    focus: fitMpp(SUN.R, 3), st: "measured" };
+}
+function objPlanet(p) {
+  var e = byKey.earth, dS = Math.hypot(p.x, p.y), dE = Math.hypot(p.x - e.x, p.y - e.y);
+  var extra = [["Сейчас от Солнца", fmtDist(dS)]];
+  if (!p.home) extra.push(["Сейчас от Земли", fmtDist(dE)], ["Свет от неё идёт", lightTime(dE)]);
+  return { key: p.k || p.n, kind: p.comet ? "комета" : p.dwarf ? "карликовая планета" : "планета",
+    name: p.n, lat: p.lat, img: p.k, txt: p.txt, data: p.d.concat(extra), src: p.src,
+    x: p.x, y: p.y, focus: fitMpp(p.R, 3.2), st: "measured" };
+}
+function objMoon(mo) {
+  return { key: mo.k || mo.n, kind: "спутник · " + mo.hostObj.n, name: mo.n, lat: "", img: mo.k,
+    txt: mo.txt, data: mo.d, x: mo.x, y: mo.y, focus: fitMpp(mo.R, 3.2), st: "measured",
+    src: (mo.src ? mo.src + " " : "") + "Положение на орбите схематическое; радиус орбиты, размер и период — настоящие." };
+}
+function objFar(o) {
+  return { key: o.n, kind: o.kind, name: o.n, lat: "", img: o.k, txt: o.txt,
+    data: o.d.concat([["Расстояние", fmtDist(o.dist)], ["Свет от неё идёт", lightTime(o.dist)]]),
+    src: o.src, x: o.x, y: o.y, st: "measured",
+    focus: o.R ? fitMpp(o.R, 2.6) : fitMpp(o.dist, 2.4) };
+}
+function objProbe(pr) {
+  var a = pr.ang * DEG, d = pr.au * AU;
+  return { key: pr.n, kind: "космический аппарат", name: pr.n, lat: pr.lat, img: pr.k, txt: pr.txt,
+    data: pr.d, src: (pr.src ? pr.src + " " : "") + "Направление на карте приблизительное, расстояние точное.",
+    x: Math.cos(a) * d, y: Math.sin(a) * d, focus: fitMpp(d, 2.2), st: "measured" };
+}
+function objShell(s) {
+  return { key: s.n, kind: s.style === "edge" ? "граница наблюдаемого" :
+      s.style === "calc" ? "вычислено, не наблюдалось" : "гипотеза",
+    name: s.n, lat: "", img: s.k, txt: s.txt, data: s.d, src: s.src,
+    x: 0, y: 0, focus: fitMpp(s.r, 2.3), st: s.st };
+}
+function objMW() {
+  return { key: "mw", kind: "галактика — наш дом", name: "Млечный Путь", lat: "Via Lactea", img: "milkyway",
+    txt: "Наша галактика: спиральный диск из 100–400 миллиардов звёзд, 100 000 световых лет в поперечнике и всего 1 000 в толщину — то есть очень плоский. Мы живём не в центре, а на половине радиуса, в небольшом отроге между двумя большими рукавами. Светлая полоса на ночном небе, из-за которой Галактику так назвали, — это её диск, на который мы смотрим изнутри и вдоль. В центре сидит чёрная дыра массой 4,3 миллиона Солнц, и вокруг неё мы делаем круг за 230 миллионов лет: с эпохи динозавров прошли примерно пятую часть.",
+    data: [["Поперёк", "100 000 св. лет"], ["Толщина диска", "1 000 св. лет"], ["Звёзд", "100–400 млрд"],
+      ["Мы в", "26 700 св. лет от центра"], ["Оборот", "230 млн лет"], ["Спутников-галактик", "более 60"]],
+    src: "Снимок: ESO / Y. Beletsky — Млечный Путь над обсерваторией Паранал (CC BY 4.0). Изнутри мы видим его только так, полосой.",
+    x: GC.x * .5, y: 0, focus: fitMpp(DISC_R, 2.3), st: "measured" };
+}
+function objOort() {
+  return { key: "oort", kind: "граница Солнечной системы", name: "Облако Оорта", lat: "", img: null,
+    txt: "Гигантская сфера из ледяных обломков, окружающая Солнечную систему; оттуда приходят долгопериодические комéты. Само облако никто никогда не видел — оно слишком тёмное и разреженное. О нём знают по орбитам комет: они приходят со всех сторон с одинаковых огромных расстояний, значит, там есть резервуар. Это настоящая граница нашей системы, и «Вояджеру-1» лететь до её внешнего края ещё около 30 000 лет.",
+    data: [["Внутренний край", "2 000 а.е."], ["Внешний край", "около 100 000 а.е."], ["Это", "1,5 световых года"], ["Видели напрямую", "нет"]],
+    src: "Существование выведено из орбит комет, а не наблюдено — поэтому на карте пунктир.",
+    x: 0, y: 0, focus: fitMpp(100000 * AU, 2.2), st: "theory" };
+}
+function objBelt(name) {
+  if (name === "Пояс астероидов") return { key: name, kind: "область", name: name, lat: "", img: "vesta",
+    txt: "Больше миллиона каменных обломков между Марсом и Юпитером — остатки материала, из которого так и не собралась планета: мешал Юпитер. Вопреки кино, это не густое поле: до соседнего камня обычно миллионы километров, и все наши аппараты прошли пояс без единого столкновения. Всё вместе он весит в 25 раз меньше Луны, и треть этой массы — одна Церера.",
+    data: [["Расстояние", "2,1 – 3,3 а.е."], ["Тел крупнее 1 км", "более 1 млн"], ["Общая масса", "1/25 массы Луны"], ["Крупнейшее", "Церера, 940 км"]],
+    src: "Снимок: NASA / JPL-Caltech — Веста, второе по массе тело пояса.",
+    x: 0, y: 0, focus: fitMpp(3.3 * AU, 2.2), st: "measured" };
+  return { key: name, kind: "область", name: name, lat: "", img: "pluto",
+    txt: "Кольцо ледяных тел за орбитой Нептуна, где живут Плутон, Хаумеа, Макемаке и ещё тысячи объектов. Здесь вещество осталось почти таким же, каким было при рождении Солнечной системы 4,6 миллиарда лет назад, — поэтому сюда и летели «Новые горизонты». Известно больше 3 000 тел, а всего их, по оценкам, сотни тысяч.",
+    data: [["Расстояние", "30 – 50 а.е."], ["Известно тел", "более 3 000"], ["Оценка", "сотни тысяч"]],
+    src: "Снимок: NASA / «Новые горизонты» — Плутон, крупнейший житель пояса.",
+    x: 0, y: 0, focus: fitMpp(50 * AU, 2.2), st: "measured" };
+}
+
+/* ===================== карточка ===================== */
+var sel = null, card = document.getElementById("card");
+var ST_LABEL = { measured: "Измерено", theory: "Общепринятая теория", hypo: "Гипотеза" };
+function openCard(o) {
+  sel = o;
+  var im = document.getElementById("cardImg");
+  if (o.img && IMG[o.img]) { im.src = IMG[o.img]; im.hidden = false; im.alt = o.name; }
+  else { im.hidden = true; im.removeAttribute("src"); }
+  document.getElementById("cardKind").textContent = o.kind;
+  document.getElementById("cardName").textContent = o.name;
+  document.getElementById("cardLat").textContent = o.lat || "";
+  var bd = document.getElementById("cardBadge");
+  bd.innerHTML = "";
+  if (o.st) {
+    var sp = document.createElement("span");
+    sp.className = "badge " + o.st;
+    sp.textContent = ST_LABEL[o.st];
+    bd.appendChild(sp);
+  }
+  var tx = document.getElementById("cardTxt");
+  tx.innerHTML = String(o.txt).split("\n\n").map(function (p) {
+    return p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/&lt;b&gt;/g, "<b>").replace(/&lt;\/b&gt;/g, "</b>");
+  }).join("<br><br>");
+  var dl = document.getElementById("cardData");
+  dl.innerHTML = "";
+  (o.data || []).forEach(function (r) {
+    var dt = document.createElement("dt"); dt.textContent = r[0];
+    var dd = document.createElement("dd"); dd.textContent = r[1];
+    dl.appendChild(dt); dl.appendChild(dd);
+  });
+  document.getElementById("cardSrc").textContent = o.src || "";
+  document.getElementById("cardGoto").hidden = (o.x === undefined);
+  card.hidden = false; card.scrollTop = 0;
+  requestRender();
+}
+document.getElementById("cardClose").addEventListener("click", function () {
+  card.hidden = true; sel = null; requestRender();
+});
+document.getElementById("cardGoto").addEventListener("click", function () {
+  if (sel && sel.x !== undefined) flyTo(sel.x, sel.y, sel.focus || cam.mpp / 8);
+});
+
+/* ===================== HUD ===================== */
+function updateHud() {
+  var t = niceScale(cam.mpp * 120);
+  document.getElementById("sbBar").style.width = Math.round(t / cam.mpp) + "px";
+  document.getElementById("sbTxt").textContent = fmtDist(t);
+  document.getElementById("scaleTxt").textContent = fmtDist(cam.mpp) + " / пиксель";
+  var best = 0;
+  for (var i = 1; i < STEPS.length; i++)
+    if (Math.abs(Math.log(cam.mpp) - Math.log(stepMpp(STEPS[i]))) <
+        Math.abs(Math.log(cam.mpp) - Math.log(stepMpp(STEPS[best])))) best = i;
+  var bs = document.querySelectorAll("#steps button");
+  for (var j = 0; j < bs.length; j++) bs[j].classList.toggle("on", j === best);
+}
+
+/* ===================== лестница масштабов ===================== */
+var STEPS = [
+  { n: "Земля и «Хаббл»", span: 2.4e7, x: function () { return byKey.earth.x; }, y: function () { return byKey.earth.y; } },
+  { n: "Луна вокруг Земли", span: 1.15e9, x: function () { return byKey.earth.x; }, y: function () { return byKey.earth.y; } },
+  { n: "Кольца Сатурна", span: 7e8, x: function () { return byKey.saturn.x; }, y: function () { return byKey.saturn.y; } },
+  { n: "Юпитер и его луны", span: 4.6e9, x: function () { return byKey.jupiter.x; }, y: function () { return byKey.jupiter.y; } },
+  { n: "Плутон и Харон", span: 6e7, x: function () { return byKey.pluto.x; }, y: function () { return byKey.pluto.y; } },
+  { n: "Внутренние планеты", span: 5.2e11, x: 0, y: 0 },
+  { n: "Вся Солнечная система", span: 1.4e13, x: 0, y: 0 },
+  { n: "Пояс Койпера и аппараты", span: 6e13, x: 0, y: 0 },
+  { n: "Облако Оорта", span: 3.4e15, x: 0, y: 0 },
+  { n: "Ближайшие звёзды", span: 2.8e17, x: 0, y: 0 },
+  { n: "Звёзды-соседи", span: 2.2e19, x: 0, y: 0 },
+  { n: "Млечный Путь", span: 1.15e21, x: function () { return GC.x * .5; }, y: 0 },
+  { n: "Местная группа", span: 6e22, x: function () { return 3e21; }, y: function () { return -1.5e21; } },
+  { n: "Соседние скопления", span: 2.2e24, x: 0, y: 0 },
+  { n: "Космическая паутина", span: 2.6e25, x: 0, y: 0 },
+  { n: "Наблюдаемая Вселенная", span: 1.15e27, x: 0, y: 0 },
+  { n: "За горизонтом", span: 4.6e29, x: 0, y: 0 },
+  { n: "Гипотезы за пределом", span: 1.1e31, x: 0, y: 0 }
+];
+function stepMpp(s) { return s.span / Math.max(240, Math.min(VW, VH) - 30); }
+
+var stepsBox = document.getElementById("steps");
+STEPS.forEach(function (s) {
+  var b = document.createElement("button");
+  b.setAttribute("aria-label", s.n);
+  var a = document.createElement("span"); a.textContent = s.n;
+  var c = document.createElement("span"); c.className = "sc"; c.textContent = fmtDist(s.span);
+  b.appendChild(a); b.appendChild(c);
+  b.addEventListener("click", function () {
+    flyTo(typeof s.x === "function" ? s.x() : s.x, typeof s.y === "function" ? s.y() : s.y, stepMpp(s));
+    if (SMALL) closePanels();
+  });
+  stepsBox.appendChild(b);
+});
+
+/* ===================== библиотека теории ===================== */
+var libBox = document.getElementById("lib"), lastG = null;
+THEORY.forEach(function (item) {
+  if (item.g !== lastG) {
+    var h = document.createElement("div");
+    h.className = "grp"; h.textContent = item.g;
+    libBox.appendChild(h); lastG = item.g;
+  }
+  var b = document.createElement("button");
+  b.setAttribute("aria-label", item.t);
+  var a = document.createElement("span"); a.textContent = item.t;
+  b.appendChild(a);
+  b.addEventListener("click", function () { openTheory(item); if (SMALL) closePanels(); });
+  libBox.appendChild(b);
+});
+function openTheory(item) {
+  openCard({ key: item.t, kind: item.g, name: item.t, lat: "", img: item.img,
+    txt: item.txt, data: item.d, src: item.src, st: item.st });
+}
+
+/* ===================== перелёты ===================== */
+var anim = null, flying = null;
+function flyTo(x, y, mpp) {
+  mpp = Math.min(MPP_MAX, Math.max(MPP_MIN, mpp));
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    cam.x = x; cam.y = y; cam.mpp = mpp; requestRender(); return;
+  }
+  anim = { t0: performance.now(), dur: 1400, x0: cam.x, y0: cam.y, m0: cam.mpp, x1: x, y1: y, m1: mpp };
+  requestRender();
+}
+function stepAnim(now) {
+  if (!anim) return false;
+  var t = Math.min(1, (now - anim.t0) / anim.dur);
+  var e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  cam.mpp = Math.exp(Math.log(anim.m0) + (Math.log(anim.m1) - Math.log(anim.m0)) * e);
+  cam.x = anim.x0 + (anim.x1 - anim.x0) * e;
+  cam.y = anim.y0 + (anim.y1 - anim.y0) * e;
+  if (t >= 1) anim = null;
+  return true;
+}
+var flyBtn = document.getElementById("fly");
+flyBtn.addEventListener("click", function () {
+  if (flying) { flying = null; flyBtn.textContent = "Полёт наружу"; flyBtn.classList.remove("on"); return; }
+  cam.x = byKey.earth.x; cam.y = byKey.earth.y; cam.mpp = 1.2e5;
+  flying = { t0: performance.now(), dur: 52000 };
+  flyBtn.textContent = "Остановить"; flyBtn.classList.add("on");
+  requestRender();
+});
+function stepFly(now) {
+  if (!flying) return false;
+  var t = (now - flying.t0) / flying.dur;
+  if (t >= 1) { flying = null; flyBtn.textContent = "Полёт наружу"; flyBtn.classList.remove("on"); return true; }
+  cam.mpp = Math.exp(Math.log(1.2e5) + (Math.log(2.4e24) - Math.log(1.2e5)) * t);
+  var k = Math.min(1, Math.max(0, (Math.log(cam.mpp) - Math.log(3e8)) / (Math.log(3e12) - Math.log(3e8))));
+  cam.x = byKey.earth.x * (1 - k); cam.y = byKey.earth.y * (1 - k);
+  return true;
+}
+
+/* ===================== ввод ===================== */
+var pointers = {}, last = null, moved = 0, pinch = null;
+function loc(ev) { var r = cv.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+cv.addEventListener("pointerdown", function (ev) {
+  cv.setPointerCapture(ev.pointerId);
+  pointers[ev.pointerId] = loc(ev);
+  var ids = Object.keys(pointers);
+  if (ids.length === 1) { last = pointers[ev.pointerId]; moved = 0; cv.classList.add("drag"); anim = null; stopFly(); }
+  else if (ids.length === 2) {
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mpp: cam.mpp };
+  }
+});
+function stopFly() { if (flying) { flying = null; flyBtn.textContent = "Полёт наружу"; flyBtn.classList.remove("on"); } }
+cv.addEventListener("pointermove", function (ev) {
+  if (!(ev.pointerId in pointers)) return;
+  pointers[ev.pointerId] = loc(ev);
+  var ids = Object.keys(pointers);
+  if (ids.length === 2 && pinch) {
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    var d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d > 4) setZoom(pinch.mpp * pinch.d / d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    return;
+  }
+  var p = pointers[ev.pointerId];
+  if (last) {
+    cam.x -= (p.x - last.x) * cam.mpp; cam.y -= (p.y - last.y) * cam.mpp;
+    moved += Math.abs(p.x - last.x) + Math.abs(p.y - last.y);
+    last = p; requestRender();
+  }
+});
+function up(ev) {
+  var was = pointers[ev.pointerId];
+  delete pointers[ev.pointerId];
+  if (Object.keys(pointers).length < 2) pinch = null;
+  if (Object.keys(pointers).length === 0) {
+    cv.classList.remove("drag");
+    if (was && moved < 8) hit(was);
+    last = null;
+  }
+}
+cv.addEventListener("pointerup", up);
+cv.addEventListener("pointercancel", up);
+cv.addEventListener("wheel", function (ev) {
+  ev.preventDefault();
+  var p = loc(ev); anim = null; stopFly();
+  setZoom(cam.mpp * Math.exp(ev.deltaY * 0.0013 * (ev.deltaMode === 1 ? 18 : 1)), p.x, p.y);
+}, { passive: false });
+cv.addEventListener("dblclick", function (ev) {
+  var p = loc(ev); flyTo(wx(p.x), wy(p.y), cam.mpp / 6);
+});
+function setZoom(nm, ax, ay) {
+  nm = Math.min(MPP_MAX, Math.max(MPP_MIN, nm));
+  var wxa = wx(ax), wya = wy(ay);
+  cam.mpp = nm;
+  cam.x = wxa - (ax - VW / 2) * cam.mpp;
+  cam.y = wya - (ay - VH / 2) * cam.mpp;
+  requestRender();
+}
+function hit(p) {
+  var best = null, bd = 1e9;
+  for (var i = picks.length - 1; i >= 0; i--) {
+    var k = picks[i], d = Math.hypot(p.x - k.x, p.y - k.y);
+    if (d <= k.r + (SMALL ? 10 : 6) && d < bd) { bd = d; best = k; }
+  }
+  if (best) openCard(best.obj);
+}
+document.getElementById("zoomIn").addEventListener("click", function () { setZoom(cam.mpp / 2.2, VW / 2, VH / 2); });
+document.getElementById("zoomOut").addEventListener("click", function () { setZoom(cam.mpp * 2.2, VW / 2, VH / 2); });
+
+window.addEventListener("keydown", function (ev) {
+  if (ev.target.tagName === "INPUT") return;
+  if (ev.key === "Escape") {
+    if (helpEl.classList.contains("open")) helpEl.classList.remove("open");
+    else { card.hidden = true; sel = null; requestRender(); }
+    return;
+  }
+  var st = 60 * cam.mpp;
+  if (ev.key === "ArrowLeft") cam.x -= st;
+  else if (ev.key === "ArrowRight") cam.x += st;
+  else if (ev.key === "ArrowUp") cam.y -= st;
+  else if (ev.key === "ArrowDown") cam.y += st;
+  else if (ev.key === "+" || ev.key === "=") setZoom(cam.mpp / 1.6, VW / 2, VH / 2);
+  else if (ev.key === "-") setZoom(cam.mpp * 1.6, VW / 2, VH / 2);
+  else return;
+  ev.preventDefault(); requestRender();
+});
+
+/* ===================== поиск ===================== */
+var INDEX = [];
+PL.forEach(function (p) { INDEX.push({ n: p.n, s: p.dwarf ? "карликовая планета" : p.comet ? "комета" : "планета", go: function () { openCard(objPlanet(p)); flyTo(p.x, p.y, fitMpp(p.R, 3.2)); } }); });
+INDEX.push({ n: "Солнце", s: "звезда", go: function () { openCard(objSun()); flyTo(0, 0, fitMpp(SUN.R, 3)); } });
+MOONS.forEach(function (mo) { INDEX.push({ n: mo.n, s: "спутник " + mo.hostObj.n, go: function () { openCard(objMoon(mo)); flyTo(mo.x, mo.y, fitMpp(mo.R, 3.2)); } }); });
+PROBES.forEach(function (pr) { INDEX.push({ n: pr.n, s: "аппарат", go: function () { var o = objProbe(pr); openCard(o); flyTo(o.x, o.y, o.focus); } }); });
+NEAR_EARTH.forEach(function (o) { INDEX.push({ n: o.n, s: "телескоп", go: function () { var e = byKey.earth, a = o.ang * DEG; flyTo(e.x + Math.cos(a) * o.d, e.y + Math.sin(a) * o.d, fitMpp(o.d, 2.4)); } }); });
+FAR.forEach(function (o) { INDEX.push({ n: o.n, s: o.kind, go: function () { var c = objFar(o); openCard(c); flyTo(c.x, c.y, c.focus); } }); });
+SHELLS.forEach(function (s) { INDEX.push({ n: s.n, s: "оболочка", go: function () { var c = objShell(s); openCard(c); flyTo(0, 0, c.focus); } }); });
+INDEX.push({ n: "Млечный Путь", s: "наша галактика", go: function () { var c = objMW(); openCard(c); flyTo(c.x, c.y, c.focus); } });
+INDEX.push({ n: "Облако Оорта", s: "граница системы", go: function () { var c = objOort(); openCard(c); flyTo(0, 0, c.focus); } });
+INDEX.push({ n: "Пояс астероидов", s: "область", go: function () { var c = objBelt("Пояс астероидов"); openCard(c); flyTo(0, 0, c.focus); } });
+INDEX.push({ n: "Пояс Койпера", s: "область", go: function () { var c = objBelt("Пояс Койпера"); openCard(c); flyTo(0, 0, c.focus); } });
+THEORY.forEach(function (t) { INDEX.push({ n: t.t, s: "теория · " + t.g, go: function () { openTheory(t); } }); });
+
+var qEl = document.getElementById("q"), resEl = document.getElementById("results"), curIdx = -1, curList = [];
+function norm(s) { return s.toLowerCase().replace(/ё/g, "е").replace(/[«»"'’]/g, ""); }
+function runSearch() {
+  var v = norm(qEl.value.trim());
+  resEl.innerHTML = ""; curIdx = -1; curList = [];
+  if (!v) { resEl.classList.remove("open"); return; }
+  var hits = INDEX.filter(function (o) { return norm(o.n).indexOf(v) >= 0 || norm(o.s).indexOf(v) >= 0; }).slice(0, 24);
+  curList = hits;
+  if (!hits.length) {
+    var d = document.createElement("div"); d.className = "none";
+    d.textContent = "Ничего не найдено. Попробуй «Юпитер», «чёрная дыра», «тёмная материя».";
+    resEl.appendChild(d);
+  } else hits.forEach(function (o, i) {
+    var b = document.createElement("button");
+    b.innerHTML = "";
+    var t = document.createTextNode(o.n);
+    var sm = document.createElement("small"); sm.textContent = o.s;
+    b.appendChild(t); b.appendChild(sm);
+    b.addEventListener("click", function () { o.go(); closeSearch(); });
+    resEl.appendChild(b);
+  });
+  resEl.classList.add("open");
+}
+function closeSearch() { resEl.classList.remove("open"); qEl.blur(); }
+qEl.addEventListener("input", runSearch);
+qEl.addEventListener("focus", function () { if (qEl.value) runSearch(); });
+qEl.addEventListener("keydown", function (ev) {
+  var btns = resEl.querySelectorAll("button");
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    ev.preventDefault();
+    if (!btns.length) return;
+    curIdx = (curIdx + (ev.key === "ArrowDown" ? 1 : -1) + btns.length) % btns.length;
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("cur", i === curIdx);
+    btns[curIdx].scrollIntoView({ block: "nearest" });
+  } else if (ev.key === "Enter") {
+    if (curList.length) { (curList[curIdx >= 0 ? curIdx : 0]).go(); closeSearch(); }
+  } else if (ev.key === "Escape") { qEl.value = ""; closeSearch(); }
+});
+document.addEventListener("pointerdown", function (ev) {
+  if (!resEl.contains(ev.target) && ev.target !== qEl) resEl.classList.remove("open");
+});
+
+/* ===================== панели и справка ===================== */
+var helpEl = document.getElementById("help");
+function openHelp() { helpEl.classList.add("open"); }
+document.getElementById("helpBtn").addEventListener("click", openHelp);
+document.getElementById("helpBtn2").addEventListener("click", openHelp);
+document.getElementById("helpClose").addEventListener("click", function () { helpEl.classList.remove("open"); });
+helpEl.addEventListener("click", function (ev) { if (ev.target === helpEl) helpEl.classList.remove("open"); });
+
+var boxSteps = document.getElementById("boxSteps"), boxLib = document.getElementById("boxLib");
+var tgSteps = document.getElementById("tgSteps"), tgLib = document.getElementById("tgLib");
+function closePanels() {
+  boxSteps.classList.remove("open"); boxLib.classList.remove("open");
+  tgSteps.classList.remove("on"); tgLib.classList.remove("on");
+}
+tgSteps.addEventListener("click", function () {
+  var was = boxSteps.classList.contains("open");
+  closePanels();
+  if (!was) { boxSteps.classList.add("open"); tgSteps.classList.add("on"); }
+});
+tgLib.addEventListener("click", function () {
+  var was = boxLib.classList.contains("open");
+  closePanels();
+  if (!was) { boxLib.classList.add("open"); tgLib.classList.add("on"); }
+});
+
+/* ===================== цикл и размер ===================== */
+var need = true;
+function requestRender() { need = true; }
+function frame(now) {
+  var moving = stepAnim(now) || stepFly(now);
+  if (need || moving) { draw(); need = false; }
+  requestAnimationFrame(frame);
+}
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = cv.clientWidth; VH = cv.clientHeight;
+  SMALL = VW < 760;
+  // высота нижней панели — чтобы карточка и списки никогда её не перекрывали
+  var dk = document.querySelector(".dock");
+  if (dk) document.documentElement.style.setProperty("--dock", Math.round(dk.getBoundingClientRect().height) + "px");
+  cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
+  requestRender();
+}
+window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", function () { setTimeout(resize, 120); });
+resize();
+cam.x = 0; cam.y = 0; cam.mpp = stepMpp(STEPS[6]);
+/* на телефоне не открываем карточку сразу — она закрыла бы саму карту */
+if (!SMALL) openCard(objPlanet(byKey.earth));
+requestAnimationFrame(frame);
+
+})();
+</script>
